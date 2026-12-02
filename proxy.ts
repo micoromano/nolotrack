@@ -6,7 +6,8 @@ const PUBLIC_PATHS = new Set(["/", "/privacy", "/termini"]);
 export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
 
-  if (PUBLIC_PATHS.has(pathname)) {
+  // Verifica pubblica FDSE per gli organi di controllo (accesso con token)
+  if (PUBLIC_PATHS.has(pathname) || pathname.startsWith("/fdse/verifica/")) {
     return NextResponse.next({ request });
   }
 

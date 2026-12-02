@@ -56,6 +56,7 @@ NEXT_PUBLIC_CONTACT_PHONE=...           # Opzionale — numero mostrato sul sito
 NEXT_PUBLIC_WHATSAPP_DISPLAY_NUMBER=... # Opzionale — numero WhatsApp mostrato sul sito vetrina (link wa.me)
 NEXT_PUBLIC_CONTACT_CITY=...            # Opzionale — zona di servizio mostrata sul sito vetrina (default "Roma e provincia")
 NEXT_PUBLIC_NCC_LICENSE=...             # Opzionale — numero di licenza NCC mostrato sul sito vetrina
+FDSE_CERTIFICAZIONE_RIF=...             # Opzionale — estremi certificazione applicativo, stampati su ogni foglio di servizio
 ```
 
 ---
@@ -145,6 +146,13 @@ errore_msg text, created_at timestamptz
 -- SELECT/INSERT: autista_id = auth.uid(); il webhook pubblico scrive con SUPABASE_SERVICE_ROLE_KEY (bypassa RLS)
 ```
 
+**FDSE — Foglio di servizio elettronico** — SQL in `supabase/migrations/20261202_fdse.sql`, dettagli in [`docs/fdse.md`](docs/fdse.md)
+- `fdse_vettori` (uno per `owner_id`), `fdse_fogli`, `fdse_eventi` (append-only, catena SHA-256),
+  `fdse_utenti_riservati` (dato utente in chiaro dopo la pseudonimizzazione), `fdse_esibizioni` (hash token QR)
+- Cambi di stato SOLO via RPC `fdse_avvia` / `fdse_chiudi` / `fdse_annulla` (orario server). UPDATE diretto ammesso
+  solo in `bozza` e solo sui campi di `fdse_campi_modificabili()`; DELETE sempre vietato.
+- Test migrazione: `npm run test:sql` (PGlite)
+
 **`autisti.telefono`** (SP7) — numero WhatsApp dell'autista, usato per avviare il flusso servizio
 **`corse.stato_servizio`** (SP7) — `'da_iniziare' | 'in_corso' | 'attesa_pagamento' | 'pagato' | 'completato'`, avanzato dai bottoni WhatsApp
 
@@ -191,6 +199,7 @@ app/
 │   ├── corse/
 │   │   ├── page.tsx            — lista corse con badge pagamento
 │   │   └── nuova/page.tsx      — form + Places Autocomplete
+│   ├── fdse/                   — foglio di servizio elettronico NCC (lista + QR controllo, nuovo, [id], [id]/modifica, vettore)
 │   ├── cassa/page.tsx          — ledger saldo progressivo, filtro mese
 │   ├── spese/page.tsx          — CRUD spese standalone
 │   ├── carburante/page.tsx     — registro rifornimenti + targhe dinamiche
@@ -202,7 +211,9 @@ app/
 │   └── whatsapp/
 │       ├── page.tsx            — hub: webhook/callback URL, avvio flusso servizio, invio cliente/libero, storico
 │       └── template/page.tsx   — CRUD template con placeholder {{chiave}}
+├── fdse/verifica/[token]/     — PUBBLICA (token QR): vista in sola lettura per gli organi di controllo
 └── api/
+    ├── fdse/                   — POST crea foglio, PATCH [id] (bozza), POST [id]/azione, POST esibizione (token QR)
     ├── invia-email/route.ts    — POST Nodemailer Gmail SMTP
     └── whatsapp/
         ├── webhook/route.ts    — GET verifica Meta, POST eventi (bottoni/testo/ricevute stato)
@@ -307,6 +318,8 @@ da_iniziare --[▶️ Inizio corsa]--> in_corso --[🏁 Fine corsa]--> attesa_pa
 ---
 
 ## Sito vetrina pubblico
+
+`/fdse/verifica/[token]` è pubblica ma accessibile solo con token valido (hash in DB, scadenza 15 min).
 
 `/`, `/privacy`, `/termini` (+ `/robots.txt`, `/sitemap.xml`) sono pubblici — `proxy.ts` li esclude esplicitamente dal redirect a `/login` (bypassano del tutto la sessione Supabase, per superficie d'attacco minima). Tutto il resto (incluso `/dashboard/**`) resta protetto come prima.
 

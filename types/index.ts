@@ -119,3 +119,79 @@ export interface WhatsappLog {
   errore_msg?: string | null;
   created_at: string;
 }
+
+// ─────────────────────────────────────────────────────
+// FDSE — Foglio di Servizio Elettronico NCC (DM 229/2026)
+// ─────────────────────────────────────────────────────
+export type StatoFdse = "bozza" | "in_corso" | "chiuso" | "annullato";
+export type TipoEventoFdse =
+  | "creazione" | "modifica" | "partenza" | "arrivo"
+  | "annullamento" | "pseudonimizzazione" | "esibizione";
+
+export interface VettoreNcc {
+  id: string;
+  owner_id: string;
+  ragione_sociale: string;
+  partita_iva: string | null;
+  n_autorizzazione: string;
+  comune_autorizzazione: string;
+  n_iscrizione_rent: string | null;
+  indirizzo_rimessa: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface FoglioServizio {
+  id: string;
+  codice: string;
+  autista_id: string;
+  vettore_id: string;
+  corsa_id: string | null;
+  stato: StatoFdse;
+  vettore_snapshot: Partial<Pick<VettoreNcc,
+    "ragione_sociale" | "partita_iva" | "n_autorizzazione" | "comune_autorizzazione" | "n_iscrizione_rent" | "indirizzo_rimessa">>;
+  conducente_nome: string;
+  targa: string;
+  data_prenotazione: string;
+  partenza_prevista_luogo: string;
+  partenza_prevista_at: string;
+  destinazione: string;
+  partenza_da_rimessa: boolean;
+  committente: string | null;
+  utente_nominativo: string | null;
+  utente_pseudonimo: string | null;
+  n_pax: number;
+  note: string | null;
+  partenza_at: string | null;
+  partenza_lat: number | null;
+  partenza_lng: number | null;
+  partenza_accuratezza_m: number | null;
+  partenza_indirizzo: string | null;
+  partenza_km: number | null;
+  arrivo_at: string | null;
+  arrivo_lat: number | null;
+  arrivo_lng: number | null;
+  arrivo_accuratezza_m: number | null;
+  arrivo_indirizzo: string | null;
+  arrivo_km: number | null;
+  km_fonte: "dichiarato" | "telematica" | null;
+  annullato_at: string | null;
+  annullamento_motivo: string | null;
+  pseudonimizzato_at: string | null;
+  hash_chiusura: string | null;
+  certificazione_rif: string | null;
+  creato_da: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface EventoFdse {
+  id: number;
+  foglio_id: string;
+  tipo: TipoEventoFdse;
+  dati: Record<string, unknown>;
+  autore_id: string | null;
+  created_at: string;
+  hash_prec: string | null;
+  hash: string;
+}
