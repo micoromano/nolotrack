@@ -45,6 +45,12 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>NoloTrack usa la fotocamera per fotografare danni del veicolo, scontrini e documenti di servizio.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>NoloTrack accede alla galleria per allegare foto di scontrini e documenti già scattate.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>NoloTrack salva nella galleria le foto scattate durante il servizio.</string>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
 </dict>
