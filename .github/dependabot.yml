@@ -1,0 +1,22 @@
+version: 2
+updates:
+  # Dipendenze npm: controllo settimanale, aggiornamenti minor/patch raggruppati
+  # in una sola PR; le major arrivano separate perché vanno provate a mano.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "07:00"
+      timezone: Europe/Rome
+    open-pull-requests-limit: 5
+    groups:
+      minor-e-patch:
+        update-types: [minor, patch]
+    labels: [dipendenze]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    labels: [dipendenze]

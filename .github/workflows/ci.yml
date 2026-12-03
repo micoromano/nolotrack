@@ -1,0 +1,72 @@
+name: CI
+
+# Controlli di qualità e sicurezza su ogni pull request e su master.
+# Fanno parte delle evidenze per ISO/IEC 27001 (gestione delle modifiche e
+# delle vulnerabilità) e ISO/IEC 25010 (qualità del prodotto).
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verifica:
+    name: Lint, tipi, test e build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Installa le dipendenze
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Controllo dei tipi
+        run: npx tsc --noEmit -p .
+
+      - name: Test unitari
+        run: npm test
+
+      - name: Test migrazioni SQL (PGlite)
+        run: npm run test:sql --if-present
+
+      - name: Build
+        run: npm run build
+        env:
+          # Valori fittizi: la build non contatta Supabase.
+          NEXT_PUBLIC_SUPABASE_URL: https://ci-placeholder.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder
+
+  sicurezza:
+    name: Vulnerabilità delle dipendenze
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Blocca la PR se le dipendenze di produzione hanno vulnerabilità alte o critiche.
+      - name: npm audit (produzione)
+        run: npm audit --omit=dev --audit-level=high
+
+      # Solo informativo: le dipendenze di sviluppo non finiscono nel deploy.
+      - name: npm audit (sviluppo, informativo)
+        run: npm audit --audit-level=high || true

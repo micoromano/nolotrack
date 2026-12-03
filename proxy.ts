@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { statoMfa } from "@/lib/auth-admin";
 
 const PUBLIC_PATHS = new Set(["/", "/privacy", "/termini"]);
 
@@ -43,6 +44,17 @@ export async function proxy(request: NextRequest) {
 
   if (user && isAuthPage) {
     return NextResponse.redirect(new URL("/dashboard", request.url));
+  }
+
+  // Verifica in due passaggi: obbligatoria per gli admin e per chiunque
+  // l'abbia attivata. La pagina /mfa resta raggiungibile per completarla.
+  if (user && pathname.startsWith("/dashboard")) {
+    const esito = await statoMfa(supabase);
+    if (esito.stato !== "ok") {
+      const url = new URL("/mfa", request.url);
+      url.searchParams.set("next", pathname);
+      return NextResponse.redirect(url);
+    }
   }
 
   return supabaseResponse;
