@@ -84,7 +84,7 @@ export async function POST(request: Request) {
     },
   });
 
-  const mailOptions: nodemailer.SendMailOptions = {
+  const mailOptions: Parameters<typeof transporter.sendMail>[0] = {
     from: `"NoloTrack" <${gmailUser}>`,
     to,
     subject,
