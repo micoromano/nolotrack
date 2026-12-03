@@ -119,3 +119,107 @@ export interface WhatsappLog {
   errore_msg?: string | null;
   created_at: string;
 }
+
+// ─────────────────────────────────────────────────────
+// FDSE — Foglio di Servizio Elettronico NCC (Decreto MIT–Interno 20/11/2026, GU 281/2026)
+// ─────────────────────────────────────────────────────
+export type StatoFdse = "bozza" | "partito" | "in_servizio" | "rientro" | "chiuso" | "annullato";
+export type TipoServizioFdse = "viaggio" | "tempo";
+export type PartenzaTipoFdse = "rimessa" | "area" | "servizio_precedente";
+export type TipoEventoFdse =
+  | "creazione" | "modifica" | "partenza" | "inizio_servizio" | "fine_servizio" | "arrivo"
+  | "chiusura" | "annullamento" | "pseudonimizzazione" | "esibizione";
+
+export interface VettoreNcc {
+  id: string;
+  owner_id: string;
+  ragione_sociale: string;
+  partita_iva: string | null;
+  n_autorizzazione: string;
+  comune_autorizzazione: string;
+  n_iscrizione_rent: string | null;
+  indirizzo_rimessa: string;
+  created_at: string;
+  updated_at: string;
+}
+
+/**
+ * Foglio di servizio. Dopo la pseudonimizzazione (fine servizio o
+ * annullamento) targa, conducente_nome e utente_nominativo contengono gli
+ * pseudonimi; i valori in chiaro stanno in DatiRiservatiFdse.
+ */
+export interface FoglioServizio {
+  id: string;
+  codice: string;
+  autista_id: string;
+  vettore_id: string;
+  corsa_id: string | null;
+  stato: StatoFdse;
+  tipo_servizio: TipoServizioFdse;
+  vettore_snapshot: Partial<Pick<VettoreNcc,
+    "ragione_sociale" | "partita_iva" | "n_autorizzazione" | "comune_autorizzazione" | "n_iscrizione_rent" | "indirizzo_rimessa">>;
+  conducente_nome: string;
+  targa: string;
+  data_prenotazione: string;
+  partenza_tipo: PartenzaTipoFdse;
+  partenza_prevista_luogo: string;
+  partenza_prevista_at: string;
+  destinazione: string;
+  committente: string | null;
+  utente_nominativo: string | null;
+  n_pax: number;
+  note: string | null;
+  partenza_at: string | null;
+  partenza_lat: number | null;
+  partenza_lng: number | null;
+  partenza_accuratezza_m: number | null;
+  partenza_indirizzo: string | null;
+  partenza_km: number | null;
+  inizio_at: string | null;
+  inizio_lat: number | null;
+  inizio_lng: number | null;
+  inizio_accuratezza_m: number | null;
+  inizio_indirizzo: string | null;
+  fine_at: string | null;
+  fine_lat: number | null;
+  fine_lng: number | null;
+  fine_accuratezza_m: number | null;
+  fine_indirizzo: string | null;
+  fine_km: number | null;
+  arrivo_at: string | null;
+  arrivo_lat: number | null;
+  arrivo_lng: number | null;
+  arrivo_accuratezza_m: number | null;
+  arrivo_indirizzo: string | null;
+  arrivo_km: number | null;
+  km_fonte: "dichiarato" | "telematica" | null;
+  chiuso_at: string | null;
+  chiusura_motivo: string | null;
+  annullato_at: string | null;
+  annullamento_motivo: string | null;
+  pseudonimizzato_at: string | null;
+  hash_chiusura: string | null;
+  certificazione_rif: string | null;
+  creato_da: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DatiRiservatiFdse {
+  foglio_id: string;
+  targa: string | null;
+  conducente_nome: string | null;
+  utente_nominativo: string | null;
+  purgato_at: string | null;
+}
+
+export interface EventoFdse {
+  id: number;
+  foglio_id: string;
+  tipo: TipoEventoFdse;
+  dati: Record<string, unknown>;
+  autore_id: string | null;
+  created_at: string;
+  hash_prec: string | null;
+  hash: string;
+}
