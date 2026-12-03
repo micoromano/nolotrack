@@ -2,11 +2,11 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { formatDataOra } from "@/lib/fdse";
+import { certificazioneRif, conDatiInChiaro, formatDataOra, STATI_APERTI, statoLabel } from "@/lib/fdse";
 import { StatoBadge } from "@/components/fdse/ui";
 import QrEsibizione from "@/components/fdse/qr-esibizione";
-import { Plus, ClipboardText, Buildings, Warning } from "@phosphor-icons/react/dist/ssr";
-import type { FoglioServizio } from "@/types";
+import { Plus, ClipboardText, Buildings, Warning, Siren } from "@phosphor-icons/react/dist/ssr";
+import type { DatiRiservatiFdse, FoglioServizio } from "@/types";
 
 export const metadata = { title: "Fogli di servizio — NoloTrack" };
 
@@ -18,7 +18,7 @@ export default async function FdsePage() {
     supabase.from("fdse_vettori").select("id, ragione_sociale").eq("owner_id", user!.id).maybeSingle(),
     supabase
       .from("fdse_fogli")
-      .select("id, codice, stato, targa, partenza_prevista_luogo, partenza_prevista_at, destinazione, partenza_at, arrivo_at, utente_nominativo, utente_pseudonimo, partenza_da_rimessa")
+      .select("id, codice, stato, targa, conducente_nome, partenza_prevista_luogo, partenza_prevista_at, destinazione, partenza_at, utente_nominativo, partenza_tipo")
       .eq("autista_id", user!.id)
       .order("created_at", { ascending: false })
       .limit(100),
@@ -27,13 +27,25 @@ export default async function FdsePage() {
   const tabellaMancante =
     vettoreRes.status === "fulfilled" && vettoreRes.value.error?.code === "42P01";
   const vettore = vettoreRes.status === "fulfilled" ? vettoreRes.value.data : null;
-  const fogli = (fogliRes.status === "fulfilled" ? fogliRes.value.data ?? [] : []) as Pick<
+  type RigaFoglio = Pick<
     FoglioServizio,
-    "id" | "codice" | "stato" | "targa" | "partenza_prevista_luogo" | "partenza_prevista_at" | "destinazione" |
-    "partenza_at" | "arrivo_at" | "utente_nominativo" | "utente_pseudonimo" | "partenza_da_rimessa"
-  >[];
+    "id" | "codice" | "stato" | "targa" | "conducente_nome" | "partenza_prevista_luogo" | "partenza_prevista_at" |
+    "destinazione" | "partenza_at" | "utente_nominativo" | "partenza_tipo"
+  >;
+  const grezzi = (fogliRes.status === "fulfilled" ? fogliRes.value.data ?? [] : []) as RigaFoglio[];
 
-  const inCorso = fogli.find(f => f.stato === "in_corso");
+  // Il titolare vede targa/conducente/utente in chiaro anche dopo la pseudonimizzazione
+  const [riservatiRes] = await Promise.allSettled([
+    grezzi.length
+      ? supabase.from("fdse_dati_riservati").select("foglio_id, targa, conducente_nome, utente_nominativo").in("foglio_id", grezzi.map(f => f.id))
+      : Promise.resolve({ data: [] }),
+    vettore ? supabase.rpc("fdse_registra_accesso", { p_foglio: null, p_canale: "lista" }) : Promise.resolve(null),
+  ]);
+  const riservati = (riservatiRes.status === "fulfilled" ? riservatiRes.value.data ?? [] : []) as DatiRiservatiFdse[];
+  const fogli = grezzi.map(f => conDatiInChiaro(f, riservati));
+
+  const inCorso = fogli.find(f => STATI_APERTI.includes(f.stato));
+  const senzaCertificazioni = !certificazioneRif();
 
   return (
     <div className="min-h-screen">
@@ -43,6 +55,11 @@ export default async function FdsePage() {
           <p className="text-xs text-on-surface-variant truncate">Foglio di servizio elettronico NCC</p>
         </div>
         <div className="flex items-center gap-2">
+          {vettore && (
+            <Link href="/dashboard/fdse/controllo" className={cn(buttonVariants({ size: "sm", variant: "outline" }), "gap-1.5 text-xs font-bold uppercase tracking-wide")}>
+              <Siren size={14} weight="bold" /> Controllo
+            </Link>
+          )}
           {vettore && <QrEsibizione />}
           {vettore && (
             <Link href="/dashboard/fdse/nuovo" className={cn(buttonVariants({ size: "sm" }), "gap-1.5 text-xs font-bold uppercase tracking-wide shadow-lg shadow-primary/20")}>
@@ -58,6 +75,17 @@ export default async function FdsePage() {
           <div className="glass-card rounded-2xl p-5 text-sm text-on-surface-variant flex gap-3">
             <Warning size={20} weight="fill" className="text-amber-400 shrink-0" />
             Le tabelle del foglio di servizio non esistono ancora: esegui <code className="font-mono">supabase/migrations/20261202_fdse.sql</code> nel SQL Editor di Supabase.
+          </div>
+        )}
+
+        {senzaCertificazioni && vettore && (
+          <div className="glass-card rounded-2xl p-5 text-xs text-on-surface-variant flex gap-3 border-l-4 border-amber-400">
+            <Warning size={20} weight="fill" className="text-amber-400 shrink-0" />
+            <span>
+              Estremi delle certificazioni ISO/IEC 27001 e ISO/IEC 25010 non configurati
+              (<code className="font-mono">FDSE_CERT_ISO27001</code>, <code className="font-mono">FDSE_CERT_ISO25010</code>).
+              Dalla fine del periodo transitorio i fogli senza certificazioni non dimostrano l&apos;adempimento (art. 5 c.3 del decreto 20/11/2026).
+            </span>
           </div>
         )}
 
@@ -85,9 +113,9 @@ export default async function FdsePage() {
 
         {inCorso && (
           <Link href={`/dashboard/fdse/${inCorso.id}`} className="block glass-card rounded-2xl p-5 border-l-4 border-amber-400 hover:bg-surface-variant/30 transition-all">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-amber-400 mb-1">Servizio in corso</p>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-amber-400 mb-1">Foglio aperto · {statoLabel[inCorso.stato]}</p>
             <p className="text-sm text-foreground">{inCorso.partenza_prevista_luogo} → {inCorso.destinazione}</p>
-            <p className="text-xs text-on-surface-variant font-mono mt-1">{inCorso.codice} · partito {formatDataOra(inCorso.partenza_at)}</p>
+            <p className="text-xs text-on-surface-variant font-mono mt-1">{inCorso.codice} · partenza {formatDataOra(inCorso.partenza_at)}</p>
           </Link>
         )}
 

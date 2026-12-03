@@ -5,6 +5,7 @@ import QRCode from "qrcode";
 import { QrCode, ShareNetwork, X, Copy } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
+import { fetchFdse } from "@/lib/fdse-guasti";
 
 /**
  * Genera il QR code da mostrare agli organi di controllo: apre in sola
@@ -30,7 +31,7 @@ export default function QrEsibizione() {
     setErrore("");
     setCaricamento(true);
     try {
-      const res = await fetch("/api/fdse/esibizione", { method: "POST" });
+      const res = await fetchFdse("/api/fdse/esibizione", { method: "POST" });
       const body = await res.json();
       if (!res.ok) throw new Error(body.error ?? "Errore");
       setUrl(body.url);
@@ -79,7 +80,7 @@ export default function QrEsibizione() {
               </button>
             </div>
             <p className="text-xs text-on-surface-variant">
-              Fai inquadrare il codice all&apos;agente: vedrà in sola lettura i fogli dall&apos;ultima partenza dalla rimessa.
+              Fai inquadrare il codice all&apos;agente: vedrà in sola lettura i fogli dall&apos;ultima partenza dalla rimessa e potrà scaricarne una copia digitale.
             </p>
             {qr && (
               // eslint-disable-next-line @next/next/no-img-element
@@ -94,7 +95,7 @@ export default function QrEsibizione() {
               ) : (
                 <>
                   <button type="button" onClick={condividi} className={cn(buttonVariants({ size: "sm" }), "gap-1.5 text-xs")}>
-                    <ShareNetwork size={14} weight="bold" /> Invia copia
+                    <ShareNetwork size={14} weight="bold" /> Condividi link
                   </button>
                   <button type="button" onClick={() => url && navigator.clipboard.writeText(url)} className={cn(buttonVariants({ size: "sm", variant: "outline" }), "gap-1.5 text-xs")}>
                     <Copy size={14} weight="bold" /> Copia link

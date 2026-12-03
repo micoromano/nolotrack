@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
-import { adminClient, hashToken, tokenFormatoValido } from "@/lib/fdse-server";
-import { fogliDaEsibire, formatDataOra, isoGiorniFa, scaduto } from "@/lib/fdse";
+import { adminClient, caricaFogliCompleti, fogliDaEsibirePer, hashToken, tokenFormatoValido } from "@/lib/fdse-server";
+import { formatDataOra, scaduto } from "@/lib/fdse";
 import SchedaFoglio from "@/components/fdse/scheda-foglio";
-import type { FoglioServizio } from "@/types";
 
 /**
- * Pagina pubblica di sola lettura per gli organi di controllo (QR code).
- * Accesso solo con token valido e non scaduto; ogni consultazione viene
- * registrata nel registro eventi dei fogli mostrati.
+ * Pagina pubblica di sola lettura per gli organi di controllo (QR code,
+ * art. 6 c.1 lett. b). Accesso solo con token valido e non scaduto. I dati
+ * pseudonimizzati sono mostrati in chiaro (art. 3 c.2: accesso degli organi
+ * di vigilanza e controllo). Ogni consultazione viene registrata nel log
+ * accessi e nel registro eventi dei fogli mostrati.
  */
 export const dynamic = "force-dynamic";
 
@@ -51,25 +52,19 @@ export default async function VerificaPage({ params }: { params: Promise<{ token
     return <Messaggio titolo="Codice scaduto" testo="Chiedere al conducente di generare un nuovo QR code." />;
   }
 
-  const setteGiorniFa = isoGiorniFa(7);
-  const { data } = await admin
-    .from("fdse_fogli")
-    .select("*")
-    .eq("autista_id", esibizione.autista_id)
-    .gte("created_at", setteGiorniFa)
-    .order("created_at", { ascending: false })
-    .limit(200);
-
-  const fogli = fogliDaEsibire((data ?? []) as FoglioServizio[]);
+  const fogli = await caricaFogliCompleti(admin, await fogliDaEsibirePer(admin, esibizione.autista_id));
 
   // Tracciamento dell'esibizione (log minimizzato: canale e id esibizione)
   await admin
     .from("fdse_esibizioni")
     .update({ accessi: (esibizione.accessi ?? 0) + 1, ultimo_accesso_at: new Date().toISOString() })
     .eq("id", esibizione.id);
+  await admin.from("fdse_accessi").insert({
+    autista_id: esibizione.autista_id, canale: "verifica_qr", esibizione_id: esibizione.id,
+  });
   if (fogli.length) {
     await admin.from("fdse_eventi").insert(
-      fogli.map(f => ({ foglio_id: f.id, tipo: "esibizione", dati: { canale: "qr", esibizione_id: esibizione.id } })),
+      fogli.map(({ foglio }) => ({ foglio_id: foglio.id, tipo: "esibizione", dati: { canale: "qr", esibizione_id: esibizione.id } })),
     );
   }
 
@@ -89,14 +84,23 @@ export default async function VerificaPage({ params }: { params: Promise<{ token
           <div className="glass-card rounded-2xl p-6 text-sm text-on-surface-variant">Nessun foglio di servizio nel periodo.</div>
         )}
 
-        {fogli.map(f => (
-          <article key={f.id} className="space-y-2">
-            <SchedaFoglio f={f} />
+        {fogli.length > 0 && (
+          <a
+            href={`/fdse/verifica/${token}/copia`}
+            className="block text-center glass-card rounded-2xl p-4 text-sm font-semibold text-primary hover:underline"
+          >
+            Scarica copia digitale (JSON, formato aperto)
+          </a>
+        )}
+
+        {fogli.map(({ foglio }) => (
+          <article key={foglio.id} className="space-y-2">
+            <SchedaFoglio f={foglio} />
           </article>
         ))}
 
         <footer className="text-[11px] text-on-surface-variant text-center pb-8">
-          Documento generato da NoloTrack. Dati personali dell&apos;utente pseudonimizzati a fine servizio.
+          Documento generato da NoloTrack. Dati mostrati in chiaro agli organi di controllo (art. 3 c.2 del decreto 20/11/2026); la consultazione è registrata.
         </footer>
       </div>
     </main>

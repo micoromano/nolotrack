@@ -3,9 +3,10 @@ import { createClient } from "@/lib/supabase/server";
 import { azioneSchema } from "@/lib/fdse";
 
 /**
- * POST — azioni di stato: avvia | chiudi | annulla.
- * Orari, transizioni e pseudonimizzazione sono gestiti dalle funzioni SQL
- * (fdse_avvia / fdse_chiudi / fdse_annulla), che usano l'orario del server.
+ * POST — comandi del conducente (art. 5 c.1 lett. d):
+ * partenza | inizio | fine | arrivo | annulla.
+ * Orari, transizioni, pseudonimizzazione e sigillo sono gestiti dalle
+ * funzioni SQL, che usano l'orario del server.
  */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -19,18 +20,16 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   }
   const a = parsed.data;
 
+  const pos = a.azione !== "annulla"
+    ? { p_id: id, p_lat: a.lat, p_lng: a.lng, p_accuratezza: a.accuratezza ?? null, p_indirizzo: null }
+    : null;
+
   const { error } =
-    a.azione === "avvia"
-      ? await supabase.rpc("fdse_avvia", {
-          p_id: id, p_lat: a.lat, p_lng: a.lng, p_accuratezza: a.accuratezza ?? null,
-          p_indirizzo: null, p_km: a.km, p_km_fonte: "dichiarato",
-        })
-      : a.azione === "chiudi"
-        ? await supabase.rpc("fdse_chiudi", {
-            p_id: id, p_lat: a.lat, p_lng: a.lng, p_accuratezza: a.accuratezza ?? null,
-            p_indirizzo: null, p_km: a.km,
-          })
-        : await supabase.rpc("fdse_annulla", { p_id: id, p_motivo: a.motivo ?? null });
+    a.azione === "partenza" ? await supabase.rpc("fdse_partenza", { ...pos, p_km: a.km, p_km_fonte: "dichiarato" })
+    : a.azione === "inizio" ? await supabase.rpc("fdse_inizio_servizio", pos!)
+    : a.azione === "fine" ? await supabase.rpc("fdse_fine_servizio", { ...pos, p_km: a.km ?? null, p_rientro: a.rientro })
+    : a.azione === "arrivo" ? await supabase.rpc("fdse_arrivo", { ...pos, p_km: a.km })
+    : await supabase.rpc("fdse_annulla", { p_id: id, p_motivo: a.motivo ?? null });
 
   if (error) {
     const status = error.message.includes("non trovato") ? 404 : 409;

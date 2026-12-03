@@ -5,8 +5,10 @@ import { useRouter } from "next/navigation";
 import { CalendarBlank, Car, Path, UserCircle, CheckCircle, Warning } from "@phosphor-icons/react";
 import PlaceAutocomplete from "@/components/place-autocomplete";
 import { cn } from "@/lib/utils";
-import { datetimeLocalRoma, isoDaDatetimeLocalRoma } from "@/lib/fdse";
+import { datetimeLocalRoma, isoDaDatetimeLocalRoma, partenzaTipoLabel, tipoServizioLabel } from "@/lib/fdse";
+import type { PartenzaTipoFdse, TipoServizioFdse } from "@/types";
 import { Field, SectionTitle, inputClass } from "@/components/fdse/ui";
+import { fetchFdse } from "@/lib/fdse-guasti";
 
 export interface ValoriFoglio {
   corsa_id: string | null;
@@ -15,7 +17,8 @@ export interface ValoriFoglio {
   partenza_prevista_luogo: string;
   partenza_prevista_at: string; // ISO
   destinazione: string;
-  partenza_da_rimessa: boolean;
+  tipo_servizio: TipoServizioFdse;
+  partenza_tipo: PartenzaTipoFdse;
   committente: string;
   utente_nominativo: string;
   n_pax: number;
@@ -44,11 +47,11 @@ export default function FoglioForm({
 
   const set = <K extends keyof typeof v>(k: K, val: (typeof v)[K]) => setV(prev => ({ ...prev, [k]: val }));
 
-  function toggleRimessa(checked: boolean) {
+  function cambiaPartenza(tipo: PartenzaTipoFdse) {
     setV(prev => ({
       ...prev,
-      partenza_da_rimessa: checked,
-      partenza_prevista_luogo: checked && indirizzoRimessa && !prev.partenza_prevista_luogo ? indirizzoRimessa : prev.partenza_prevista_luogo,
+      partenza_tipo: tipo,
+      partenza_prevista_luogo: tipo === "rimessa" && indirizzoRimessa && !prev.partenza_prevista_luogo ? indirizzoRimessa : prev.partenza_prevista_luogo,
     }));
   }
 
@@ -63,11 +66,18 @@ export default function FoglioForm({
       utente_nominativo: v.utente_nominativo || null,
       note: v.note || null,
     };
-    const res = await fetch(foglioId ? `/api/fdse/${foglioId}` : "/api/fdse", {
-      method: foglioId ? "PATCH" : "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
+    let res: Response;
+    try {
+      res = await fetchFdse(foglioId ? `/api/fdse/${foglioId}` : "/api/fdse", {
+        method: foglioId ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    } catch (err) {
+      setErrore(err instanceof Error ? err.message : "Errore");
+      setSalvataggio(false);
+      return;
+    }
     const body = await res.json().catch(() => ({}));
     if (!res.ok) {
       const dettagli = body.dettagli ? " — " + Object.entries(body.dettagli).map(([k, m]) => `${k}: ${(m as string[]).join(", ")}`).join("; ") : "";
@@ -108,10 +118,22 @@ export default function FoglioForm({
         <section className="glass-card p-6 rounded-2xl">
           <SectionTitle icon={Path}>Servizio previsto</SectionTitle>
           <div className="space-y-4">
-            <label className="flex items-center gap-2 text-sm text-foreground">
-              <input type="checkbox" checked={v.partenza_da_rimessa} onChange={e => toggleRimessa(e.target.checked)} className="accent-primary w-4 h-4" />
-              Partenza dalla rimessa
-            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Field label="Tipo di servizio" hint="A tempo: il foglio copre tutti gli spostamenti per lo stesso cliente.">
+                <select value={v.tipo_servizio} onChange={e => set("tipo_servizio", e.target.value as TipoServizioFdse)} className={inputClass}>
+                  {(Object.keys(tipoServizioLabel) as TipoServizioFdse[]).map(k => (
+                    <option key={k} value={k}>{tipoServizioLabel[k]}</option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Partenza">
+                <select value={v.partenza_tipo} onChange={e => cambiaPartenza(e.target.value as PartenzaTipoFdse)} className={inputClass}>
+                  {(Object.keys(partenzaTipoLabel) as PartenzaTipoFdse[]).map(k => (
+                    <option key={k} value={k}>{partenzaTipoLabel[k]}</option>
+                  ))}
+                </select>
+              </Field>
+            </div>
             <Field label="Luogo di partenza">
               <PlaceAutocomplete
                 value={v.partenza_prevista_luogo}
@@ -152,7 +174,7 @@ export default function FoglioForm({
         <section className="glass-card p-6 rounded-2xl">
           <SectionTitle icon={UserCircle}>Utente &amp; committente</SectionTitle>
           <div className="space-y-4">
-            <Field label="Utente del servizio" hint="Chi viaggia, non chi prenota per conto di altri. Alla chiusura viene pseudonimizzato.">
+            <Field label="Utente del servizio" hint="Chi viaggia, non chi prenota per conto di altri. A fine servizio viene pseudonimizzato.">
               <input value={v.utente_nominativo} onChange={e => set("utente_nominativo", e.target.value)} placeholder="Nome e cognome" className={inputClass} />
             </Field>
             <Field label="Committente" hint="Agenzia o azienda che ha prenotato, se diversa dall'utente.">
@@ -168,8 +190,9 @@ export default function FoglioForm({
           <SectionTitle icon={CalendarBlank}>Riepilogo</SectionTitle>
           <p className="text-xs text-on-surface-variant flex gap-2">
             <Warning size={16} weight="fill" className="text-amber-400 shrink-0" />
-            Il foglio va generato prima della partenza. Dopo l&apos;avvio del servizio non sarà più modificabile:
-            orari, posizione e km vengono registrati al momento dell&apos;avvio e della chiusura.
+            Il foglio va generato prima della partenza e copre un solo servizio. Dopo la partenza non sarà più
+            modificabile: orari e luoghi di partenza, inizio servizio, fine servizio e arrivo vengono registrati
+            con i comandi dell&apos;app.
           </p>
           {errore && <p className="text-xs text-error bg-error-container/10 border border-error/30 rounded-lg px-3 py-2">{errore}</p>}
           <button

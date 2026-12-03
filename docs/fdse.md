@@ -1,65 +1,104 @@
 # Foglio di Servizio Elettronico (FDSE) — modulo NoloTrack
 
-Riferimenti normativi: art. 11 c. 4 L. 21/1992; DM interministeriale MIT–Interno
-n. 229 del 24/11/2026 (GU 2/12/2026), che sostituisce il DM 226/2024 annullato;
-parere del Garante privacy del 23/09/2026 (doc. web 10302983).
-Obbligo solo elettronico dopo 6 mesi dall'entrata in vigore (circa giugno 2027).
+Riferimenti normativi: art. 11 c. 4 L. 21/1992; **Decreto MIT–Interno 20 novembre 2026**
+"Definizione delle specifiche del foglio di servizio elettronico per il servizio NCC"
+(GU Serie generale n. 281 del 2/12/2026, cod. 26A06278), che sostituisce e abroga il
+DM 226/2024; parere del Garante privacy del 23/09/2026 (doc. web 10302983) sullo schema.
 
-> Il modulo è stato sviluppato sulla base del parere del Garante sullo schema
-> di decreto. **Prima della messa in produzione va confrontato con il testo
-> definitivo del DM 229/2026** (eventuali allegati tecnici, formato del QR,
-> requisiti di certificazione).
+Obbligo **solo elettronico sei mesi dopo l'entrata in vigore** (art. 8); fino ad allora
+resta il foglio cartaceo. Il testo non indica la data di entrata in vigore: la stampa
+parla dei primi di giugno 2027.
 
 ## Setup
 
 1. Eseguire `supabase/migrations/20261202_fdse.sql` nel SQL Editor di Supabase.
-2. Impostare (facoltativo finché la certificazione non c'è) `FDSE_CERTIFICAZIONE_RIF`
-   con gli estremi della certificazione dell'applicativo: compare su ogni foglio.
-3. `SUPABASE_SERVICE_ROLE_KEY` e `NEXT_PUBLIC_APP_URL` servono alla pagina pubblica
-   di verifica (QR).
-4. In app: **FDSE → Configura vettore** (autorizzazione, comune, RENT, rimessa).
+   Se era stata eseguita la prima versione della migrazione (bozza del decreto), cancellare
+   prima le tabelle `fdse_*`: la struttura dei fogli è cambiata.
+2. Impostare su Vercel gli estremi delle certificazioni dell'applicativo (art. 5 c.2):
+   - `FDSE_CERT_ISO27001` — es. `IT-12345 · Ente XYZ (acc. Accredia) · scad. 2029-06-30`
+   - `FDSE_CERT_ISO25010` — es. `Q-678 · Ente XYZ · scad. 2028-01-31`
 
-Conservazione dei dati in chiaro dell'utente: la decide il titolare. Esempio
-con pg_cron (60 giorni): `SELECT fdse_purga_dati_riservati(60);`
+   Finché non ci sono entrambe, i fogli vengono generati ma riportano "certificazioni non
+   indicate" e la lista mostra un avviso: senza certificazioni i fogli **non dimostrano
+   l'adempimento** (art. 5 c.3).
+3. `SUPABASE_SERVICE_ROLE_KEY` e `NEXT_PUBLIC_APP_URL` servono alla pagina pubblica di
+   verifica (QR) e alla registrazione degli eventi di esibizione.
+4. In app: **FDSE → Configura vettore** (autorizzazione, comune, RENT, rimessa).
+5. Conservazione (la decide il titolare, art. 6 c.3), ad esempio con pg_cron:
+   `SELECT fdse_purga_dati_riservati(60);` e `SELECT fdse_purga_log_accessi(365);`
 
 ## Flusso
 
 ```
-bozza ──[Inizio servizio: GPS + km, orario server]──▶ in_corso ──[Fine servizio: GPS + km]──▶ chiuso
-  │                                                                                          (pseudonimizzazione
-  └──[Annulla]──▶ annullato                                                                    + sigillo hash)
+bozza ──Partenza──▶ partito ──Inizio servizio──▶ in_servizio ──Fine servizio──┬─(rientro)──▶ rientro ──Arrivo──▶ chiuso
+  │   (rimessa/area o                (prelievo)                (pseudonimizza) │
+  │    fine servizio prec.)                                                    └─(proseguo)─▶ chiuso
+  └──Annulla──▶ annullato
 ```
 
-## Requisiti → implementazione
+- Ogni comando registra **orario del server** e **posizione GPS**; partenza e arrivo anche i km
+  (la fine servizio facoltativamente).
+- **A tempo**: un solo foglio fino all'ultimo spostamento per lo stesso cliente.
+- **Arrivo solo sull'ultimo foglio** (art. 5 c.1 c): se dopo la fine servizio si parte per un
+  altro servizio, il foglio rimasto "in rientro" si chiude da solo alla nuova partenza.
+- Un solo foglio aperto per conducente.
 
-| Requisito (parere Garante / schema DM) | Dove |
+## Decreto → implementazione
+
+| Requisito | Dove |
 |---|---|
-| Un foglio = un servizio = un vettore, codice univoco assegnato dal sistema | trigger `fdse_fogli_before_insert` (codice `FDSE-AAAA-XXXXXXXXXX`) |
-| Generato prima della partenza, registrato all'arrivo | stati `bozza → in_corso → chiuso` |
-| Modifiche prima della partenza tracciate senza perdere il dato originale | trigger `fdse_fogli_after_update` → evento `modifica` con `{da, a}` |
-| Nessuna modifica manuale dopo la partenza | trigger `fdse_fogli_before_update` + RPC `fdse_avvia`/`fdse_chiudi` |
-| Orari e posizione acquisiti automaticamente, con marca temporale | `now()` del DB + GPS del dispositivo; registro eventi con hash concatenati |
-| Log non alterabili | `fdse_eventi` append-only (blocco UPDATE/DELETE/TRUNCATE anche per service role) + `fdse_verifica_catena()` |
-| Pseudonimizzazione senza ritardo a fine servizio | `fdse_pseudonimizza_interno` chiamata da `fdse_chiudi` / `fdse_annulla` |
-| Log minimizzati | il nominativo dell'utente non entra mai nel registro eventi |
-| Esibizione in tempo reale: dispositivo, invio copia, QR | `/dashboard/fdse` → **QR controllo**; pagina `/fdse/verifica/[token]` (token 256 bit, valido 15 min, solo hash in DB) |
-| Fogli dall'ultima partenza dalla rimessa | `fogliDaEsibire()` in `lib/fdse.ts` |
-| Ogni foglio riporta gli estremi della certificazione | `certificazione_rif` da `FDSE_CERTIFICAZIONE_RIF` |
-| Malfunzionamento → PEC a MIT e Polizia stradale + cartaceo | **procedura organizzativa**, non automatizzata |
+| art. 1, 3 c.1 — dati: targa, conducente, data/luogo/km di partenza e arrivo, orari inizio/fine servizio, destinazione, utente | colonne di `fdse_fogli`; quattro momenti `partenza_*`, `inizio_*`, `fine_*`, `arrivo_*` |
+| art. 3 c.2 — pseudonimizzazione senza ritardo a fine servizio di **targa, conducente e utente** | `fdse_pseudonimizza_interno` (chiamata da `fdse_fine_servizio` e `fdse_annulla`); chiaro in `fdse_dati_riservati` |
+| art. 3 c.2 — consultazione completa in chiaro per gli organi di controllo | pagina `/fdse/verifica/[token]`, copia JSON, vista `/dashboard/fdse/controllo` (`conDatiInChiaro`) |
+| art. 3 c.4 — servizio a tempo / a viaggio | `tipo_servizio` |
+| art. 4 c.1 a — cifratura in transito e a riposo | HTTPS (Vercel) + cifratura a riposo di Supabase (AES-256) |
+| art. 4 c.1 b — accessi, minimo privilegio | Supabase Auth + RLS per `autista_id`; funzioni interne revocate a `authenticated` |
+| art. 4 c.1 c — integrità, rilevazione manomissioni | trigger di immutabilità + catena SHA-256 + `fdse_verifica_catena()` + sigillo `hash_chiusura` |
+| art. 4 c.1 d — log inalterabile di **accessi** e operazioni | `fdse_eventi` (operazioni) + `fdse_accessi` (letture: lista, dettaglio, export, controllo, copia, QR) |
+| art. 4 c.1 f — minimizzazione | nel registro eventi nessun dato personale né pseudonimo; campi personali modificati → `fdse_storico_riservato` |
+| art. 5 c.1 a-b — codice automatico, un foglio per servizio e per vettore | trigger `fdse_fogli_before_insert` (`FDSE-AAAA-XXXXXXXXXX`) |
+| art. 5 c.1 c-d — generato prima della partenza, comandi dedicati | stati e RPC `fdse_partenza` / `fdse_inizio_servizio` / `fdse_fine_servizio` / `fdse_arrivo` |
+| art. 5 c.1 e, i, m — modifiche tracciate, dati originari conservati, versioni | evento `modifica` con `{da, a}`; nessuna modifica dopo la partenza; DELETE vietato |
+| art. 5 c.1 f — marca temporale **o meccanismo equivalente** | orario del server + registro append-only con catena di hash + sigillo |
+| art. 5 c.1 g — identificabilità del compilatore | `creato_da`, `autore_id` su ogni evento |
+| art. 5 c.1 l — leggibile ed esportabile in formati aperti | `/api/fdse/[id]/export?formato=json\|csv` (`fdse-export/1`) |
+| art. 5 c.1 n — fogli dall'ultima partenza dalla rimessa subito consultabili e trasmissibili | `fogliDaEsibire()` (rimessa o area) |
+| art. 5 c.1 o — malfunzionamento documentato automaticamente, poi cartaceo | `lib/fdse-guasti.ts` (`fetchFdse`) → `fdse_malfunzionamenti`; avviso in app |
+| art. 5 c.2-3 — estremi delle certificazioni su ogni foglio | `FDSE_CERT_ISO27001` + `FDSE_CERT_ISO25010` → `certificazione_rif` |
+| art. 6 c.1 a — consultazione sul dispositivo + invio contestuale di copia | `/dashboard/fdse/controllo` + **Invia copia** (file JSON via condivisione del telefono) |
+| art. 6 c.1 b — QR code per estrarre copia digitale | **QR controllo** → `/fdse/verifica/[token]` (+ `/copia`) |
+| art. 6 c.2 — accesso gratuito per controlli successivi (polizia stradale, ente che ha rilasciato l'autorizzazione) | **procedura**: il titolare risponde con l'export JSON/CSV dei fogli richiesti |
+| art. 6 c.3 — conservazione per il tempo strettamente necessario | `fdse_purga_dati_riservati`, `fdse_purga_log_accessi` |
+| art. 7 — titolare = vettore; fornitore = responsabile ex art. 28 GDPR | **contrattuale** (DPA tra cooperativa/vettore e fornitore di NoloTrack) |
 
-## Limiti noti / da completare
+## Cosa il codice non copre (organizzativo o da fare)
 
-- **Km**: oggi sono letti dal conducente al momento dell'avvio/chiusura (`km_fonte = 'dichiarato'`).
-  Il decreto parla di acquisizione automatica (tachigrafo/strumentazione di bordo): serve
-  un'integrazione telematica (OBD/box) che chiami `fdse_avvia(..., 'telematica')`.
-- **Marca temporale qualificata** (eIDAS) non ancora integrata: l'orario è quello del DB,
-  protetto dalla catena di hash. Prevedere un TSA (Aruba/InfoCert/Namirial) sul sigillo di chiusura.
-- **Certificazione CAD**: soggetto certificatore e procedura da verificare sul testo del DM.
-- **Accessi di enti territoriali e CED Motorizzazione**: non ancora esposti (serviranno ruoli dedicati).
-- Integrazione con il flusso WhatsApp (bottoni Inizio/Fine corsa) non ancora collegata al FDSE.
+- **Certificazioni** ISO/IEC 27001 (sistema di gestione dell'organizzazione che sviluppa e
+  gestisce NoloTrack) e ISO/IEC 25010 (qualità del prodotto): non sono codice, vanno ottenute
+  da un ente di certificazione. Vedi sotto.
+- **Accessi amministrativi rafforzati** (art. 4 c.1 b): attivare MFA (TOTP) di Supabase per
+  gli account admin — non ancora implementato nell'app.
+- **Backup verificabili** (art. 4 c.1 e): i backup giornalieri di Supabase richiedono il piano
+  Pro; serve una prova di ripristino periodica documentata.
+- **Gestione vulnerabilità e incidenti** (art. 4 c.1 h-i): procedure dell'ISMS (Dependabot/
+  `npm audit`, aggiornamenti, registro incidenti, notifica data breach 72h).
+- **Accesso per controlli successivi** di enti territoriali e polizia: oggi via export del
+  titolare; un portale dedicato è fuori scope finché il Ministero non fissa modalità.
+- **Esclusione art. 2 c.4** (veicoli NCC autorizzati alla sosta negli stalli taxi, nei soli
+  comuni che lo autorizzano): non gestita nel software, decide il vettore.
+- Integrazione con il flusso WhatsApp (bottoni) non ancora collegata al FDSE.
+- Km da strumentazione di bordo (`km_fonte = 'telematica'`): previsto ma non integrato. Il
+  decreto **non** lo richiede: l'acquisizione automatica riguarda luoghi e orari.
+
+## Certificazioni richieste dal decreto
+
+Art. 1 lett. a: gli applicativi rispettano i requisiti di qualità del software **ISO/IEC 25010**
+e operano in un sistema di gestione della sicurezza delle informazioni certificato
+**UNI CEI ISO/IEC 27001**, o standard equivalenti. Il decreto non cita il CAD né indica
+l'ente certificatore.
 
 ## Test
 
 - `npm test` — logica pura (`tests/unit/fdse.test.ts`)
-- `npm run test:sql` — migrazione su Postgres in-process (PGlite): RLS, immutabilità,
-  transizioni, pseudonimizzazione, rilevazione manomissioni.
+- `npm run test:sql` — migrazione su Postgres in-process (PGlite): RLS, immutabilità, quattro
+  momenti, pseudonimizzazione, catena di hash, log accessi, malfunzionamenti, conservazione.
