@@ -15,6 +15,7 @@ import { useState, useEffect, useCallback } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { cn, rangeMese } from "@/lib/utils";
 import { eurEquivalent } from "@/lib/valuta";
+import { eAdmin as verificaAdmin } from "@/lib/auth-admin";
 import {
   Money,
   Percent,
@@ -154,6 +155,8 @@ export default function StipendioPage() {
   const [erroreConfig, setErroreConfig] = useState<string | null>(null);
   const [configSalvata, setConfigSalvata] = useState(false);
   const [mostraConfig, setMostraConfig] = useState(false);
+  // Solo l'admin (con sessione MFA, imposta da proxy e RLS) modifica la configurazione globale
+  const [eAdmin, setEAdmin] = useState(false);
   const [scaricandoPDF, setScaricandoPDF] = useState(false);
 
   // ---------------------------------------------------------------------------
@@ -163,11 +166,11 @@ export default function StipendioPage() {
     setConfigCaricamento(true);
 
     // La tabella configurazione_salario ha una singola riga globale (nessun autista_id).
-    const { data } = await supabase
-      .from("configurazione_salario")
-      .select("*")
-      .limit(1)
-      .maybeSingle();
+    const [{ data }, admin] = await Promise.all([
+      supabase.from("configurazione_salario").select("*").limit(1).maybeSingle(),
+      verificaAdmin(supabase),
+    ]);
+    setEAdmin(admin === true);
 
     if (data) {
       setConfig(data as ConfigSalario);
@@ -179,7 +182,7 @@ export default function StipendioPage() {
       });
     } else {
       setConfig(null);
-      setMostraConfig(true);
+      setMostraConfig(admin === true);
     }
     setConfigCaricamento(false);
   }, [supabase]);
@@ -330,7 +333,11 @@ export default function StipendioPage() {
       : await supabase.from("configurazione_salario").insert(payload);
 
     if (error) {
-      setErroreConfig(error.message);
+      setErroreConfig(
+        error.code === "42501" || /row-level security/i.test(error.message)
+          ? "Solo l'amministratore, con verifica in due passaggi attiva, può modificare la configurazione."
+          : error.message
+      );
     } else {
       setConfigSalvata(true);
       setMostraConfig(false);
@@ -438,6 +445,7 @@ export default function StipendioPage() {
             <Download size={13} weight="bold" />
             {scaricandoPDF ? "Generazione…" : "PDF"}
           </button>
+          {eAdmin && (
           <button
             onClick={() => setMostraConfig((v) => !v)}
             className={cn(
@@ -450,6 +458,7 @@ export default function StipendioPage() {
             <Gear size={13} weight="bold" />
             Config
           </button>
+          )}
         </div>
       </header>
 
@@ -459,14 +468,15 @@ export default function StipendioPage() {
           <div className="flex items-start gap-3 bg-amber-400/5 border border-amber-400/20 rounded-xl px-4 py-3">
             <Warning size={16} weight="fill" className="text-amber-400 mt-0.5 shrink-0" />
             <p className="text-sm text-amber-400">
-              Nessuna configurazione salario trovata. Imposta tariffa oraria e percentuali qui sotto
-              per calcolare lo stipendio.
+              {eAdmin
+                ? "Nessuna configurazione salario trovata. Imposta tariffa oraria e percentuali qui sotto per calcolare lo stipendio."
+                : "Nessuna configurazione salario trovata. Chiedi all'amministratore di impostare tariffa oraria e percentuali."}
             </p>
           </div>
         )}
 
         {/* Pannello configurazione */}
-        {mostraConfig && (
+        {mostraConfig && eAdmin && (
           <div className="glass-card rounded-2xl overflow-hidden">
             <div className="border-b border-border-subtle px-5 py-3 flex items-center gap-2">
               <Gear size={13} weight="bold" className="text-on-surface-variant" />

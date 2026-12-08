@@ -69,7 +69,7 @@ export default function EditaTurnoPage() {
       <div className="px-4 md:px-10 py-8">
         <div className="max-w-3xl glass-card rounded-2xl">
           <div className="border-b border-border-subtle px-5 py-3">
-            <p className="text-xs text-on-surface-variant">Modifica l'orario di lavoro</p>
+            <p className="text-xs text-on-surface-variant">Modifica l&apos;orario di lavoro</p>
           </div>
           <form onSubmit={salva} className="p-5 space-y-4">
             <Field label="Data">

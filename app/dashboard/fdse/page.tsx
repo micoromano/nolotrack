@@ -25,7 +25,7 @@ export default async function FdsePage() {
   ]);
 
   const tabellaMancante =
-    vettoreRes.status === "fulfilled" && vettoreRes.value.error?.code === "42P01";
+    vettoreRes.status === "fulfilled" && ["42P01", "PGRST205"].includes(vettoreRes.value.error?.code ?? "");
   const vettore = vettoreRes.status === "fulfilled" ? vettoreRes.value.data : null;
   type RigaFoglio = Pick<
     FoglioServizio,
