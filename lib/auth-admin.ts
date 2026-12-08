@@ -26,7 +26,24 @@ export function valutaMfa(
 
 export async function eAdmin(supabase: SupabaseClient): Promise<boolean> {
   const { data, error } = await supabase.rpc("e_admin");
-  return !error && data === true;
+  if (!error) return data === true;
+  // Funzione e_admin() assente (migrazione 20261203 non ancora eseguita):
+  // stesso criterio letto direttamente da autisti/ruoli, così l'area admin
+  // non sparisce nel frattempo. Qualunque altro errore nega l'accesso.
+  if (error.code !== "PGRST202" && error.code !== "42883") return false;
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return false;
+  const { data: autista } = await supabase
+    .from("autisti")
+    .select("ruolo, ruoli(nome)")
+    .eq("id", user.id)
+    .maybeSingle();
+  if (!autista) return false;
+  const ruoli = (autista as { ruoli?: unknown }).ruoli;
+  const nome = Array.isArray(ruoli)
+    ? (ruoli[0] as { nome?: string } | undefined)?.nome
+    : (ruoli as { nome?: string } | null | undefined)?.nome;
+  return (nome ?? (autista as { ruolo?: string | null }).ruolo) === "admin";
 }
 
 export async function statoMfa(supabase: SupabaseClient): Promise<EsitoMfa> {

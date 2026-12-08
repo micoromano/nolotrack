@@ -15,6 +15,7 @@ import { useState, useEffect, useCallback } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { cn, rangeMese } from "@/lib/utils";
 import { eurEquivalent } from "@/lib/valuta";
+import { eAdmin as verificaAdmin } from "@/lib/auth-admin";
 import {
   Money,
   Percent,
@@ -165,9 +166,9 @@ export default function StipendioPage() {
     setConfigCaricamento(true);
 
     // La tabella configurazione_salario ha una singola riga globale (nessun autista_id).
-    const [{ data }, { data: admin }] = await Promise.all([
+    const [{ data }, admin] = await Promise.all([
       supabase.from("configurazione_salario").select("*").limit(1).maybeSingle(),
-      supabase.rpc("e_admin"),
+      verificaAdmin(supabase),
     ]);
     setEAdmin(admin === true);
 
