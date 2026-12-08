@@ -62,6 +62,8 @@ describe("R2", () => {
   const cfg = configR2({ R2_ACCOUNT_ID: "acc", R2_ACCESS_KEY_ID: "AK", R2_SECRET_ACCESS_KEY: "SK", R2_BUCKET: "nolotrack" })!;
   it("URL dell'oggetto sull'endpoint dell'account", () => {
     expect(urlOggetto(cfg, `${A}/spesa/${E}/${ID}.jpg`)).toBe(`https://acc.r2.cloudflarestorage.com/nolotrack/${A}/spesa/${E}/${ID}.jpg`);
+    const eu = configR2({ R2_ACCOUNT_ID: "acc", R2_ACCESS_KEY_ID: "AK", R2_SECRET_ACCESS_KEY: "SK", R2_BUCKET: "nolotrack", R2_JURISDICTION: "EU" })!;
+    expect(urlOggetto(eu, `${A}/spesa/${E}/${ID}.jpg`)).toBe(`https://acc.eu.r2.cloudflarestorage.com/nolotrack/${A}/spesa/${E}/${ID}.jpg`);
   });
   it("URL presigned SigV4 con scadenza e Content-Type firmato per il PUT", async () => {
     const u = new URL(await urlFirmato(cfg, "PUT", `${A}/spesa/${E}/${ID}.jpg`, 300, { contentType: "image/jpeg" }));

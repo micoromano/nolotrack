@@ -4,7 +4,8 @@ import { AwsClient } from "aws4fetch";
  * Cloudflare R2 (API compatibile S3) — URL presigned SigV4 e operazioni
  * server-side (HEAD/DELETE). Solo lato server: le credenziali non arrivano mai al client.
  *
- * Env: R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET
+ * Env: R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET,
+ *      R2_JURISDICTION (opzionale: "eu" per un bucket con giurisdizione UE → endpoint *.eu.r2…)
  * Il bucket deve restare privato: i file si leggono solo con URL firmati a scadenza breve.
  */
 
@@ -13,6 +14,8 @@ export interface ConfigR2 {
   accessKeyId: string;
   secretAccessKey: string;
   bucket: string;
+  /** Giurisdizione del bucket ("eu" = dati garantiti nell'UE). Vuoto = default. */
+  giurisdizione?: "eu" | "fedramp";
 }
 
 export function configR2(env: Record<string, string | undefined> = process.env): ConfigR2 | null {
@@ -21,7 +24,9 @@ export function configR2(env: Record<string, string | undefined> = process.env):
   const secretAccessKey = env.R2_SECRET_ACCESS_KEY?.trim();
   const bucket = env.R2_BUCKET?.trim();
   if (!accountId || !accessKeyId || !secretAccessKey || !bucket) return null;
-  return { accountId, accessKeyId, secretAccessKey, bucket };
+  const g = env.R2_JURISDICTION?.trim().toLowerCase();
+  const giurisdizione = g === "eu" || g === "fedramp" ? g : undefined;
+  return { accountId, accessKeyId, secretAccessKey, bucket, ...(giurisdizione ? { giurisdizione } : {}) };
 }
 
 export function r2Configurato(): boolean {
@@ -31,7 +36,10 @@ export function r2Configurato(): boolean {
 /** Ogni segmento della chiave codificato a parte: gli "/" restano separatori. */
 export function urlOggetto(cfg: ConfigR2, chiave: string): string {
   const percorso = chiave.split("/").map(encodeURIComponent).join("/");
-  return `https://${cfg.accountId}.r2.cloudflarestorage.com/${encodeURIComponent(cfg.bucket)}/${percorso}`;
+  const host = cfg.giurisdizione
+    ? `${cfg.accountId}.${cfg.giurisdizione}.r2.cloudflarestorage.com`
+    : `${cfg.accountId}.r2.cloudflarestorage.com`;
+  return `https://${host}/${encodeURIComponent(cfg.bucket)}/${percorso}`;
 }
 
 function client(cfg: ConfigR2): AwsClient {

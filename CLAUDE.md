@@ -62,6 +62,7 @@ R2_ACCOUNT_ID=...                       # Cloudflare R2 (allegati): ID account â
 R2_ACCESS_KEY_ID=...                    # Token API R2 limitato al bucket (Object Read & Write)
 R2_SECRET_ACCESS_KEY=...
 R2_BUCKET=...                           # Bucket privato, es. nolotrack-allegati
+R2_JURISDICTION=eu                      # Bucket creato con giurisdizione UE (endpoint <id>.eu.r2.cloudflarestorage.com)
 ```
 
 ---

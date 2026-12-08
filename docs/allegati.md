@@ -58,7 +58,8 @@ client ──DELETE /api/allegati/[id]──▶ elimina l'oggetto R2 e poi la ri
 
    (aggiungere l'URL delle preview Vercel solo se serve provarle; l'app Expo non è soggetta a CORS).
 5. Vercel → Environment Variables (Production e Preview): `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`,
-   `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, poi redeploy.
+   `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` e, se il bucket è stato creato con giurisdizione UE
+   (consigliato per GDPR), `R2_JURISDICTION=eu`; poi redeploy.
 6. Facoltativo: regola di lifecycle sul bucket per oggetti orfani (upload mai confermati) — es.
    eliminare dopo N giorni gli oggetti senza riga in `allegati` richiede un job; per ora la
    conferma elimina gli oggetti non validi e un upload non confermato resta orfano.
