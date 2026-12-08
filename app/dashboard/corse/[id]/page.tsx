@@ -8,8 +8,9 @@ import type { TipoPagamento, Valuta } from "@/types";
 import { VALUTE, eurEquivalent, formatValuta } from "@/lib/valuta";
 import {
   CurrencyEur, CreditCard, Car, Tag, MapPin, Clock,
-  CalendarBlank, ArrowLeft, CheckCircle, Trash, HandCoins,
+  CalendarBlank, ArrowLeft, CheckCircle, Trash, HandCoins, ClipboardText,
 } from "@phosphor-icons/react";
+import Link from "next/link";
 import PlaceAutocomplete from "@/components/place-autocomplete";
 
 const pagamentoPills: {
@@ -131,6 +132,14 @@ export default function EditaCorsaPage() {
         </button>
         <span className="text-on-surface-variant text-xs">/</span>
         <h1 className="font-heading text-lg font-bold text-primary">Modifica corsa</h1>
+        <Link
+          href={`/dashboard/fdse/nuovo?corsa=${id}`}
+          className="ml-auto flex items-center gap-1.5 text-xs font-semibold text-teal-400 border border-teal-400/30 bg-teal-400/10 hover:bg-teal-400/20 px-3 py-1.5 rounded-lg transition-colors"
+        >
+          <ClipboardText size={14} weight="bold" />
+          <span className="hidden sm:inline">Foglio di servizio</span>
+          <span className="sm:hidden">FDSE</span>
+        </Link>
       </header>
 
       <div className="px-4 md:px-10 py-8">
