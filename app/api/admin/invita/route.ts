@@ -1,22 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createClient as createAdminClient } from "@supabase/supabase-js";
+import { verificaAccessoAdmin } from "@/lib/auth-admin";
 
 export async function POST(req: NextRequest) {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Non autenticato" }, { status: 401 });
-
-  const [autistaRes] = await Promise.allSettled([
-    supabase.from("autisti").select("ruolo_id, ruoli(nome)").eq("id", user.id).single(),
-  ]);
-
-  const autista = autistaRes.status === "fulfilled" ? autistaRes.value.data : null;
-  const ruoliRaw = autista?.ruoli as unknown;
-  const ruolo = (Array.isArray(ruoliRaw) ? (ruoliRaw[0] as { nome: string } | undefined)?.nome : (ruoliRaw as { nome: string } | null)?.nome);
-  if (ruolo !== "admin") {
-    return NextResponse.json({ error: "Non autorizzato" }, { status: 403 });
-  }
+  const negato = await verificaAccessoAdmin(supabase);
+  if (negato) return NextResponse.json({ error: negato.error }, { status: negato.status });
 
   const body = await req.json();
   const { email, nome } = body as { email?: string; nome?: string };
