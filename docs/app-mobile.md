@@ -51,6 +51,39 @@ Alternative scartate:
 da subito, così la pubblicazione futura sugli store non richiede di cambiarlo
 (cambiare l'id dopo la prima pubblicazione è complicato/impossibile).
 
+## Funzionalità native (branch `app/capacitor-interno`)
+
+Il guscio non è più solo una WebView: aggiunge funzioni native, sia per l'uso
+quotidiano sia per ridurre il rischio di rifiuto "thin wrapper" (Apple 4.2,
+Google Play "webview spam").
+
+| Funzione | Dove | Note |
+|---|---|---|
+| Pagina offline locale | `public/offline.html` + `server.errorPath` | Mostrata dal WebView se il deploy non è raggiungibile, con "Riprova" |
+| Banner "Sei offline" | `components/native-bridge.tsx` | Plugin `@capacitor/network` |
+| Push nativi FCM/APNs | `lib/native/push.ts`, `app/api/push/native`, `lib/push-nativo.ts` | Le web push non funzionano nel WebView iOS; `/api/push/send` ora invia su web + nativo |
+| Tap su notifica → pagina | `pushNotificationActionPerformed` → `router.push(data.url)` | |
+| Tasto indietro Android | `@capacitor/app` | Indietro nella cronologia, esce solo dalla home |
+| Status bar + splash | `@capacitor/status-bar`, `@capacitor/splash-screen` | Colori del tema scuro |
+| Fotocamera | `lib/native/camera.ts` → `scattaFoto()` | Pronta per check-in/out danni e scontrini, da collegare all'upload su R2 |
+
+`NativeBridge` è montato in `app/dashboard/layout.tsx` e nel browser non fa nulla
+(`Capacitor.isNativePlatform()` è false).
+
+### Setup push nativi
+
+1. **DB**: eseguire `supabase/migrations/20261202_push_nativi.sql` (tabella `push_tokens_nativi`, RLS per autista).
+2. **Android (FCM)**:
+   - Firebase Console → nuovo progetto → aggiungi app Android `com.nolotrack.app` → scarica `google-services.json` in `android/app/` (NON committarlo se il repo diventa pubblico).
+   - Impostazioni progetto → Account di servizio → "Genera nuova chiave privata" → dal JSON copia in Vercel:
+     `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, `FCM_PRIVATE_KEY` (con i `\n` così come sono).
+3. **iOS (APNs)**:
+   - developer.apple.com → Keys → nuova chiave con "Apple Push Notifications service" → scarica il `.p8`.
+   - In Vercel: `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_PRIVATE_KEY` (contenuto del .p8), `APNS_BUNDLE_ID=com.nolotrack.app`,
+     `APNS_PRODUCTION=true` per TestFlight/App Store (in debug da Xcode lasciare vuoto → sandbox).
+   - Xcode → target App → Signing & Capabilities → **+ Capability → Push Notifications** (crea l'entitlement `aps-environment`, non si può fare da Linux).
+4. Se nessuna env var push è impostata, `/api/push/send` risponde 503 come prima.
+
 ## Build e apertura in locale
 
 Prerequisiti: Node.js, Android Studio (per Android) o Xcode (per iOS, solo

@@ -350,6 +350,11 @@ Guscio nativo Capacitor (Android/iOS) che carica il deploy web esistente via
 `server.url` — vedi [`docs/app-mobile.md`](docs/app-mobile.md) per
 architettura, build locale e requisiti di pubblicazione sugli store.
 
+**Push** (`POST /api/push/send`): invia su tutti i canali disponibili — web push (VAPID,
+`push_subscriptions`), guscio Capacitor FCM/APNs (`lib/push-nativo.ts`, `push_tokens_nativi.app='capacitor'`)
+e app Expo (`lib/push-expo.ts`, `app='expo'`). Risponde 503 solo se nessun canale è configurato
+(niente VAPID, FCM, APNs e nessun device Expo registrato).
+
 ### App autista Expo (`mobile/`)
 
 App nativa iOS/Android (Expo SDK 58, Expo Router, `src/app/`) per gli autisti:

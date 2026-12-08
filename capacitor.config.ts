@@ -21,6 +21,20 @@ const config: CapacitorConfig = {
   server: {
     url: serverUrl,
     androidScheme: "https",
+    // Pagina locale (inclusa nel bundle nativo) mostrata se il deploy non è
+    // raggiungibile: niente schermata bianca/errore del WebView quando manca rete.
+    errorPath: "offline.html",
+  },
+  plugins: {
+    SplashScreen: {
+      launchShowDuration: 1500,
+      launchAutoHide: true,
+      backgroundColor: "#1f1f1f",
+      showSpinner: false,
+    },
+    PushNotifications: {
+      presentationOptions: ["badge", "sound", "alert"],
+    },
   },
 };
 
