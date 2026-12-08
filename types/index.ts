@@ -223,3 +223,18 @@ export interface EventoFdse {
   hash_prec: string | null;
   hash: string;
 }
+
+// ── Allegati su Cloudflare R2 (supabase/migrations/20261208_allegati.sql) ──
+export type EntitaAllegato = "corsa" | "spesa" | "carburante" | "fdse";
+
+export interface Allegato {
+  id: string;
+  entita: EntitaAllegato;
+  entita_id: string;
+  nome_file: string;
+  content_type: string;
+  dimensione: number;
+  created_at: string;
+  /** URL firmato a scadenza breve (null se R2 non è configurato) */
+  url: string | null;
+}

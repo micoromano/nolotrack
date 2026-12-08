@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { campoLabel, conDatiInChiaro, eventoLabel, formatDataOra } from "@/lib/fdse";
 import SchedaFoglio from "@/components/fdse/scheda-foglio";
 import AzioniFoglio from "@/components/fdse/azioni-foglio";
+import Allegati from "@/components/allegati";
 import { ArrowLeft, ShieldCheck, ShieldWarning, DownloadSimple } from "@phosphor-icons/react/dist/ssr";
 import type { DatiRiservatiFdse, EventoFdse, FoglioServizio } from "@/types";
 
@@ -73,6 +74,7 @@ export default async function FoglioPage({ params }: { params: Promise<{ id: str
               {riservati[0]?.purgato_at && ` Dati in chiaro cancellati il ${formatDataOra(riservati[0].purgato_at)} (fine conservazione): restano gli pseudonimi.`}
             </p>
           )}
+          <Allegati entita="fdse" entitaId={f.id} titolo="Foto check-in/out e documenti" />
         </div>
 
         <aside className="lg:col-span-5 space-y-4">

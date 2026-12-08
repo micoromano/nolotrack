@@ -3,8 +3,12 @@ import { useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { Alert, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Badge, Bottone, Card, stili as ui } from "@/components/ui";
+import { FotoCorsa } from "@/components/foto-corsa";
+import { FoglioServizio } from "@/components/foglio-servizio";
 import { scaricaCorsa, trovaCorsa } from "@/hooks/use-corse";
 import { accodaAzioneServizio, ascoltaCoda, sincronizza } from "@/lib/coda";
+import { fdseInCache, leggiKm } from "@/lib/fdse";
+import { posizioneAttuale } from "@/lib/posizione";
 import { euro, hhmm } from "@/lib/date";
 import { LABEL_AZIONE, LABEL_PAGAMENTO, LABEL_STATO, prossimaAzione, statoCorrente } from "@/lib/servizio";
 import { COLORE_STATO, colori, spazi } from "@/theme";
@@ -15,6 +19,10 @@ const PAGAMENTI: TipoPagamento[] = ["cash", "carta", "uber", "noninc"];
 export default function DettaglioCorsa() {
   const { id, data } = useLocalSearchParams<{ id: string; data?: string }>();
   const [corsa, setCorsa] = useState<Corsa | undefined>(() => trovaCorsa(id, data));
+  // Km e targa per il foglio FDSE (partenza): compilati nella card del foglio
+  const [kmPartenza, setKmPartenza] = useState("");
+  const [targa, setTarga] = useState("");
+  const [rilevando, setRilevando] = useState(false);
 
   const dataCorsa = data ?? corsa?.data;
 
@@ -43,9 +51,23 @@ export default function DettaglioCorsa() {
   const stato = statoCorrente(corsa.stato_servizio);
   const azione = prossimaAzione(stato);
 
-  function esegui(tipoPagamento?: TipoPagamento) {
+  async function esegui(tipoPagamento?: TipoPagamento) {
     if (!azione || !corsa) return;
-    accodaAzioneServizio(corsa, azione, tipoPagamento);
+    // Inizio / fine corsa: luogo acquisito in automatico per il foglio di servizio
+    let fdse = {};
+    if (azione === "inizio" || azione === "fine_corsa") {
+      setRilevando(true);
+      const posizione = await posizioneAttuale();
+      setRilevando(false);
+      const foglio = fdseInCache(corsa.id)?.foglio;
+      const servePartenza = azione === "inizio" && (!foglio || foglio.stato === "bozza");
+      fdse = {
+        posizione,
+        km: servePartenza ? leggiKm(kmPartenza) : null,
+        targa: servePartenza && targa.trim() ? targa.trim() : null,
+      };
+    }
+    accodaAzioneServizio(corsa, azione, tipoPagamento, fdse);
     // Aggiornamento ottimistico immediato, poi invio in background
     setCorsa(trovaCorsa(corsa.id, corsa.data) ?? corsa);
     sincronizza().catch(() => {});
@@ -77,7 +99,22 @@ export default function DettaglioCorsa() {
         />
       </Card>
 
-      {azione && azione !== "pagamento" && <Bottone titolo={LABEL_AZIONE[azione]} onPress={conferma} />}
+      <FoglioServizio
+        corsa={corsa}
+        statoServizio={stato}
+        km={kmPartenza}
+        onKm={setKmPartenza}
+        targa={targa}
+        onTarga={setTarga}
+      />
+
+      {azione && azione !== "pagamento" && (
+        <Bottone
+          titolo={rilevando ? "Rilevo la posizione…" : LABEL_AZIONE[azione]}
+          caricamento={rilevando}
+          onPress={conferma}
+        />
+      )}
 
       {azione === "pagamento" && (
         <Card style={{ gap: spazi.m }}>
@@ -99,6 +136,8 @@ export default function DettaglioCorsa() {
       {stato === "completato" && (
         <Text style={[ui.secondario, { textAlign: "center" }]}>Servizio completato ✅</Text>
       )}
+
+      <FotoCorsa corsa={corsa} />
 
       <Card style={{ gap: spazi.s }}>
         <Dato etichetta="Cliente" valore={corsa.cliente_nome} />

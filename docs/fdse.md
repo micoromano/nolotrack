@@ -24,7 +24,8 @@ parla dei primi di giugno 2027.
 3. `SUPABASE_SERVICE_ROLE_KEY` e `NEXT_PUBLIC_APP_URL` servono alla pagina pubblica di
    verifica (QR) e alla registrazione degli eventi di esibizione.
 4. In app: **FDSE → Configura vettore** (autorizzazione, comune, RENT, rimessa).
-5. Conservazione (la decide il titolare, art. 6 c.3), ad esempio con pg_cron:
+5. Collegamento con WhatsApp/app: eseguire anche `supabase/migrations/20261208_fdse_servizio.sql`.
+6. Conservazione (la decide il titolare, art. 6 c.3), ad esempio con pg_cron:
    `SELECT fdse_purga_dati_riservati(60);` e `SELECT fdse_purga_log_accessi(365);`
 
 ## Flusso
@@ -42,6 +43,39 @@ bozza ──Partenza──▶ partito ──Inizio servizio──▶ in_servizio
 - **Arrivo solo sull'ultimo foglio** (art. 5 c.1 c): se dopo la fine servizio si parte per un
   altro servizio, il foglio rimasto "in rientro" si chiude da solo alla nuova partenza.
 - Un solo foglio aperto per conducente.
+
+## Collegamento con il flusso del servizio
+
+Codice: `lib/fdse-servizio.ts` (regole pure, `pianoFdse()`), `lib/fdse-servizio-server.ts`
+(`registraMomentoFdse()`), migrazione `supabase/migrations/20261208_fdse_servizio.sql`.
+Riusa le RPC esistenti: nessuna logica FDSE duplicata.
+
+| Gesto dell'autista | Momento sul foglio |
+|---|---|
+| App: **Registra partenza** (km, targa) | crea il foglio dalla corsa se manca → `fdse_partenza` |
+| **▶️ Inizio corsa** (WhatsApp / app) | `fdse_inizio_servizio`; dall'app, con i km compilati e foglio assente o in bozza, anche creazione + partenza |
+| **🏁 Fine corsa** (WhatsApp / app) | `fdse_fine_servizio` con `p_rientro = true` → foglio **in rientro**, dati pseudonimizzati |
+| App: **Arrivo in rimessa** (km) | `fdse_arrivo` (solo sull'ultimo foglio); altrimenti il foglio si chiude alla partenza successiva |
+
+- **Luoghi**: GPS del telefono (app) o **posizione condivisa** su WhatsApp. Il click su un
+  bottone non porta la posizione: il bot chiede di inviarla e il momento si registra quando
+  arriva il messaggio di tipo `location` (entro 3 minuti dal bottone).
+- **Orari**: sempre quelli del server. Se il gesto arriva oltre `RITARDO_MAX_MS` (3 min, es.
+  coda offline dell'app) il momento **non** si registra con un orario falso: l'app documenta
+  il malfunzionamento in `fdse_malfunzionamenti` e l'autista usa il cartaceo.
+- **Idempotenza**: `pianoFdse()` non ripete momenti già registrati (retry della coda, app +
+  WhatsApp sullo stesso servizio); le RPC rifiutano comunque transizioni non valide.
+- **Webhook WhatsApp**: scrive con la service role, quindi `auth.uid()` è NULL;
+  `fdse_azione_per_autista()` (solo `service_role`) imposta l'identità del conducente per la
+  sola transazione e richiama le RPC, così `autore_id` resta il conducente.
+- **Robustezza**: senza tabelle FDSE, senza vettore configurato o con errori, il flusso del
+  servizio (stato corsa, pagamento, messaggi al cliente) prosegue; l'esito FDSE è restituito a
+  parte (`fdse` nella risposta di `/api/mobile/servizio`) o inviato come messaggio WhatsApp.
+- Il foglio creato in automatico prende targa dall'ultimo foglio o dal registro targhe,
+  conducente da `autisti.nome`, luogo/ora previsti, destinazione, utente e committente dalla
+  corsa; `partenza_tipo` è `servizio_precedente` se c'è un foglio in rientro, altrimenti `rimessa`.
+- Gli allegati (foto check-in/out, documenti) si collegano al foglio con `entita = 'fdse'`
+  (vedi [`allegati.md`](allegati.md)).
 
 ## Decreto → implementazione
 
@@ -86,7 +120,6 @@ bozza ──Partenza──▶ partito ──Inizio servizio──▶ in_servizio
   titolare; un portale dedicato è fuori scope finché il Ministero non fissa modalità.
 - **Esclusione art. 2 c.4** (veicoli NCC autorizzati alla sosta negli stalli taxi, nei soli
   comuni che lo autorizzano): non gestita nel software, decide il vettore.
-- Integrazione con il flusso WhatsApp (bottoni) non ancora collegata al FDSE.
 - Km da strumentazione di bordo (`km_fonte = 'telematica'`): previsto ma non integrato. Il
   decreto **non** lo richiede: l'acquisizione automatica riguarda luoghi e orari.
 

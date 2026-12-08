@@ -55,6 +55,10 @@ ALTER TABLE configurazione_salario ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS conf_salario_select ON configurazione_salario;
 DROP POLICY IF EXISTS conf_salario_insert ON configurazione_salario;
 DROP POLICY IF EXISTS conf_salario_update ON configurazione_salario;
+-- Policy storiche (SP5): "ALL" per admin senza MFA e lettura anche per anon.
+-- Le policy permissive si sommano in OR, quindi vanno tolte o aggirerebbero l'MFA.
+DROP POLICY IF EXISTS "solo admin modifica configurazione" ON configurazione_salario;
+DROP POLICY IF EXISTS "tutti leggono configurazione" ON configurazione_salario;
 
 -- Tutti gli utenti autenticati la leggono: serve per calcolare lo stipendio.
 CREATE POLICY conf_salario_select ON configurazione_salario

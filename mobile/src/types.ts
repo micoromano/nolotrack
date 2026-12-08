@@ -39,3 +39,40 @@ export type NuovaCorsa = Pick<
   | "cliente_tel"
   | "n_pax"
 >;
+
+// ── Foglio di servizio elettronico (FDSE) — vedi lib/fdse-servizio.ts della web app ──
+export type StatoFdse = "bozza" | "partito" | "in_servizio" | "rientro" | "chiuso" | "annullato";
+
+export interface FoglioBreve {
+  id: string;
+  codice: string;
+  stato: StatoFdse;
+  partenza_at: string | null;
+  inizio_at: string | null;
+  fine_at: string | null;
+  arrivo_at: string | null;
+  partenza_km: number | null;
+}
+
+export interface StatoFdseCorsa {
+  disponibile: boolean;
+  vettore: boolean;
+  foglio: FoglioBreve | null;
+  targaSuggerita: string | null;
+}
+
+export type EsitoFdse =
+  | { stato: "registrato"; momento: string; foglio: FoglioBreve }
+  | { stato: "gia_registrato" | "serve_partenza" | "posizione_mancante" | "non_applicabile"; foglio?: FoglioBreve | null; messaggio?: string }
+  | { stato: "vettore_mancante" | "non_disponibile" }
+  | { stato: "dati_mancanti" | "ritardo" | "errore"; messaggio: string };
+
+// ── Allegati su Cloudflare R2 ──
+export interface Allegato {
+  id: string;
+  nome_file: string;
+  content_type: string;
+  dimensione: number;
+  created_at: string;
+  url: string | null;
+}

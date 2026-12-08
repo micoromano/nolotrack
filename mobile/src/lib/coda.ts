@@ -1,6 +1,8 @@
 import { randomUUID } from "expo-crypto";
-import type { Corsa, NuovaCorsa, TipoPagamento } from "@/types";
+import { File, UploadType } from "expo-file-system";
+import type { Corsa, EsitoFdse, NuovaCorsa, TipoPagamento } from "@/types";
 import { chiamaApi, ErroreApi } from "./api";
+import type { Posizione } from "./posizione";
 import { leggi, scrivi } from "./archivio";
 import { TRANSIZIONI, type AzioneServizio } from "./servizio";
 import { supabase } from "./supabase";
@@ -12,6 +14,11 @@ import { supabase } from "./supabase";
  *
  * - azioni del servizio → POST /api/mobile/servizio (idempotente lato server)
  * - nuove corse         → insert Supabase con id generato sul device (idempotente)
+ * - foto della corsa    → URL firmato R2 (/api/allegati/upload) + PUT + conferma (/api/allegati)
+ *
+ * Inizio/fine corsa portano GPS e istante del gesto per il foglio FDSE: se la
+ * coda viene inviata troppo tardi il server non riporta il momento sul foglio
+ * (l'orario non sarebbe quello reale) e documenta il malfunzionamento.
  */
 
 export type ElementoCoda =
@@ -22,9 +29,27 @@ export type ElementoCoda =
       data: string;
       azione: AzioneServizio;
       tipoPagamento?: TipoPagamento;
+      /** Dati per il foglio FDSE (solo inizio / fine corsa) */
+      posizione?: Posizione | null;
+      km?: number | null;
+      targa?: string | null;
       creato: number;
     }
-  | { id: string; tipo: "nuova_corsa"; corsa: NuovaCorsa; creato: number };
+  | { id: string; tipo: "nuova_corsa"; corsa: NuovaCorsa; creato: number }
+  | {
+      id: string;
+      tipo: "allegato";
+      corsaId: string;
+      data: string;
+      /** Copia locale nella cartella documenti: sopravvive al riavvio */
+      uri: string;
+      nomeFile: string;
+      contentType: string;
+      dimensione: number;
+      /** Chiave R2 dopo un upload riuscito ma non ancora confermato */
+      chiave?: string;
+      creato: number;
+    };
 
 export interface ErroreSync {
   id: string;
@@ -97,7 +122,12 @@ function salvaCoda(coda: ElementoCoda[]) {
   notifica();
 }
 
-export function accodaAzioneServizio(corsa: Corsa, azione: AzioneServizio, tipoPagamento?: TipoPagamento): void {
+export function accodaAzioneServizio(
+  corsa: Corsa,
+  azione: AzioneServizio,
+  tipoPagamento?: TipoPagamento,
+  fdse: { posizione?: Posizione | null; km?: number | null; targa?: string | null } = {}
+): void {
   const el: ElementoCoda = {
     id: randomUUID(),
     tipo: "servizio",
@@ -105,6 +135,7 @@ export function accodaAzioneServizio(corsa: Corsa, azione: AzioneServizio, tipoP
     data: corsa.data,
     azione,
     tipoPagamento,
+    ...fdse,
     creato: Date.now(),
   };
   // La corsa potrebbe non essere in cache (es. aperta da una notifica): aggiungila
@@ -121,21 +152,90 @@ export function accodaNuovaCorsa(dati: Omit<NuovaCorsa, "id">): NuovaCorsa {
   return corsa;
 }
 
+export function accodaAllegato(corsa: Pick<Corsa, "id" | "data">, foto: { uri: string; nomeFile: string; contentType: string; dimensione: number }): void {
+  salvaCoda([...leggiCoda(), { id: randomUUID(), tipo: "allegato", corsaId: corsa.id, data: corsa.data, ...foto, creato: Date.now() }]);
+}
+
+/** Foto della corsa ancora da inviare (per mostrarle subito nel dettaglio). */
+export function allegatiInCoda(corsaId: string) {
+  return leggiCoda().filter((e): e is Extract<ElementoCoda, { tipo: "allegato" }> => e.tipo === "allegato" && e.corsaId === corsaId);
+}
+
+const chiaveEsitoFdse = (corsaId: string) => `nolotrack.fdse.esito.${corsaId}`;
+
+/** Ultimo esito FDSE restituito dal server per la corsa (avvisi da mostrare all'autista). */
+export function ultimoEsitoFdse(corsaId: string): EsitoFdse | null {
+  return leggi<EsitoFdse | null>(chiaveEsitoFdse(corsaId), null);
+}
+
 function descrivi(el: ElementoCoda): string {
-  return el.tipo === "servizio"
-    ? `Azione "${el.azione}" sulla corsa del ${el.data}`
-    : `Nuova corsa ${el.corsa.origine} → ${el.corsa.destinazione}`;
+  if (el.tipo === "servizio") return `Azione "${el.azione}" sulla corsa del ${el.data}`;
+  if (el.tipo === "allegato") return `Foto della corsa del ${el.data}`;
+  return `Nuova corsa ${el.corsa.origine} → ${el.corsa.destinazione}`;
+}
+
+function aggiornaElemento(id: string, modifica: Partial<Extract<ElementoCoda, { tipo: "allegato" }>>) {
+  scrivi(CHIAVE_CODA, leggiCoda().map((x) => (x.id === id && x.tipo === "allegato" ? { ...x, ...modifica } : x)));
+}
+
+async function inviaAllegato(el: Extract<ElementoCoda, { tipo: "allegato" }>): Promise<void> {
+  const file = new File(el.uri);
+  if (!file.exists) throw new ErroreApi("File della foto non più presente sul telefono", 410, true);
+
+  let chiave = el.chiave;
+  if (!chiave) {
+    const r = await chiamaApi<{ uploadUrl: string; chiave: string; headers: Record<string, string> }>("/api/allegati/upload", {
+      entita: "corsa",
+      entitaId: el.corsaId,
+      nomeFile: el.nomeFile,
+      contentType: el.contentType,
+      dimensione: el.dimensione,
+    });
+    const up = await file.upload(r.uploadUrl, { httpMethod: "PUT", uploadType: UploadType.BINARY_CONTENT, headers: r.headers });
+    if (up.status < 200 || up.status >= 300) throw new ErroreApi(`Caricamento foto non riuscito (${up.status})`, up.status, false);
+    chiave = r.chiave;
+    aggiornaElemento(el.id, { chiave });
+  }
+
+  try {
+    await chiamaApi("/api/allegati", {
+      chiave,
+      entita: "corsa",
+      entitaId: el.corsaId,
+      nomeFile: el.nomeFile,
+      contentType: el.contentType,
+    });
+  } catch (e) {
+    // Oggetto non trovato su R2: si ricarica da capo al prossimo giro
+    if (e instanceof ErroreApi && e.status === 409) {
+      aggiornaElemento(el.id, { chiave: undefined });
+      throw new ErroreApi(e.message, 409, false);
+    }
+    throw e;
+  }
+  try {
+    file.delete();
+  } catch {
+    // copia locale già rimossa
+  }
 }
 
 async function invia(el: ElementoCoda): Promise<void> {
   if (el.tipo === "servizio") {
-    await chiamaApi("/api/mobile/servizio", {
+    const r = await chiamaApi<{ fdse?: EsitoFdse | null }>("/api/mobile/servizio", {
       corsaId: el.corsaId,
       azione: el.azione,
       tipoPagamento: el.tipoPagamento,
+      posizione: el.posizione ?? undefined,
+      km: el.km ?? undefined,
+      targa: el.targa ?? undefined,
+      // Da quanto tempo il gesto è in coda: il server non dipende dall'orologio del telefono
+      ritardoMs: Math.max(0, Date.now() - el.creato),
     });
+    if (r.fdse) scrivi(chiaveEsitoFdse(el.corsaId), r.fdse);
     return;
   }
+  if (el.tipo === "allegato") return inviaAllegato(el);
 
   const { data: utente } = await supabase.auth.getUser();
   if (!utente.user) throw new ErroreApi("Sessione scaduta", 401, false);
@@ -158,9 +258,11 @@ export function sincronizza(): Promise<number> {
   if (inCorso) return inCorso;
   inCorso = (async () => {
     let inviati = 0;
+    // Le foto in attesa (es. R2 non ancora configurato) non bloccano le azioni del servizio
+    const saltati = new Set<string>();
     try {
       for (;;) {
-        const [primo] = leggiCoda();
+        const primo = leggiCoda().find((x) => !saltati.has(x.id));
         if (!primo) break;
         try {
           await invia(primo);
@@ -171,6 +273,9 @@ export function sincronizza(): Promise<number> {
               ...leggiErrori(),
               { id: primo.id, descrizione: descrivi(primo), messaggio: e.message, quando: Date.now() },
             ]);
+          } else if (primo.tipo === "allegato" && e instanceof ErroreApi) {
+            saltati.add(primo.id); // errore temporaneo del server: riprova al prossimo giro
+            continue;
           } else {
             break; // rete assente o errore temporaneo: riprova più tardi
           }

@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter, useParams } from "next/navigation";
+import Allegati from "@/components/allegati";
 import { ArrowLeft, CheckCircle, Trash } from "@phosphor-icons/react";
 
 const inputClass = "w-full bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground/60 px-3 py-2.5 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all font-mono";
@@ -108,6 +109,7 @@ export default function EditaCarburantePage() {
             </div>
           </form>
         </div>
+        <Allegati entita="carburante" entitaId={id} titolo="Scontrini" className="max-w-3xl mt-6" />
       </div>
     </div>
   );
