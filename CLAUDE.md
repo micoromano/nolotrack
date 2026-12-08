@@ -56,6 +56,8 @@ NEXT_PUBLIC_CONTACT_PHONE=...           # Opzionale — numero mostrato sul sito
 NEXT_PUBLIC_WHATSAPP_DISPLAY_NUMBER=... # Opzionale — numero WhatsApp mostrato sul sito vetrina (link wa.me)
 NEXT_PUBLIC_CONTACT_CITY=...            # Opzionale — zona di servizio mostrata sul sito vetrina (default "Roma e provincia")
 NEXT_PUBLIC_NCC_LICENSE=...             # Opzionale — numero di licenza NCC mostrato sul sito vetrina
+FDSE_CERT_ISO27001=...                  # Estremi certificazione ISO/IEC 27001 (numero, ente, scadenza), stampati su ogni foglio di servizio
+FDSE_CERT_ISO25010=...                  # Estremi certificazione ISO/IEC 25010 dell'applicativo, stampati su ogni foglio di servizio
 ```
 
 ---
@@ -65,6 +67,10 @@ NEXT_PUBLIC_NCC_LICENSE=...             # Opzionale — numero di licenza NCC mo
 `proxy.ts` nella root — esporta `export async function proxy`:
 - Matcher esclude obbligatoriamente `auth` (per Google OAuth callback `/auth/callback`)
 - Pattern: `/((?!_next/static|_next/image|favicon.ico|api/auth|auth).*)`
+- **MFA**: su `/dashboard/**` manda a `/mfa?next=…` gli admin con sessione `aal1` e chiunque abbia
+  un secondo fattore da verificare (`statoMfa()` in `lib/auth-admin.ts`)
+- Le API (`/api/**`) non passano dal proxy: le API admin usano `verificaAccessoAdmin()` (admin + `aal2`)
+- `app/dashboard/admin/layout.tsx` blocca lato server chi non è admin
 
 ---
 
@@ -104,13 +110,17 @@ importo numeric, created_at timestamptz
 -- Policy: autista_id = auth.uid()
 ```
 
-**`configurazione_salario`**
+**`configurazione_salario`** (RLS) — `supabase/migrations/20261203_sicurezza_admin.sql`
 ```sql
 id uuid PK, tariffa_oraria numeric, percentuale_cash numeric,
 percentuale_carta numeric, percentuale_uber numeric, aggiornato_il timestamptz
 -- Percentuali come decimali: 0.35 = 35%
 -- Riga unica globale (no autista_id)
+-- SELECT: tutti gli autenticati; INSERT/UPDATE: solo e_admin() AND sessione_mfa(); niente DELETE
 ```
+
+**Funzioni di sicurezza** — `public.e_admin()` (ruolo admin da `ruolo_id`, fallback `autisti.ruolo`),
+`public.sessione_mfa()` (claim JWT `aal = 'aal2'`). Dettagli in [`docs/sicurezza.md`](docs/sicurezza.md).
 
 **`carburante`** (RLS) — SQL in `carburante_sql.sql`
 ```sql
@@ -144,6 +154,16 @@ contenuto text, wa_message_id text, stato text CHECK IN ('inviato','consegnato',
 errore_msg text, created_at timestamptz
 -- SELECT/INSERT: autista_id = auth.uid(); il webhook pubblico scrive con SUPABASE_SERVICE_ROLE_KEY (bypassa RLS)
 ```
+
+**FDSE — Foglio di servizio elettronico** (Decreto MIT–Interno 20/11/2026, GU 281/2026) — SQL in `supabase/migrations/20261202_fdse.sql`, dettagli in [`docs/fdse.md`](docs/fdse.md)
+- `fdse_vettori` (uno per `owner_id`), `fdse_fogli`, `fdse_eventi` (append-only, catena SHA-256, nessun dato personale),
+  `fdse_dati_riservati` (targa/conducente/utente in chiaro dopo la pseudonimizzazione), `fdse_storico_riservato`,
+  `fdse_accessi` (log letture, append-only), `fdse_malfunzionamenti`, `fdse_esibizioni` (hash token QR)
+- Stati `bozza → partito → in_servizio → (rientro →) chiuso | annullato`. Cambi di stato SOLO via RPC
+  `fdse_partenza` / `fdse_inizio_servizio` / `fdse_fine_servizio` / `fdse_arrivo` / `fdse_annulla` (orario server).
+  UPDATE diretto ammesso solo in `bozza` e solo sui campi di `fdse_campi_modificabili()`; DELETE sempre vietato.
+- Lato client usare `fetchFdse()` (`lib/fdse-guasti.ts`) per le chiamate FDSE: documenta in automatico i malfunzionamenti.
+- Test migrazione: `npm run test:sql` (PGlite)
 
 **`autisti.telefono`** (SP7) — numero WhatsApp dell'autista, usato per avviare il flusso servizio
 **`corse.stato_servizio`** (SP7) — `'da_iniziare' | 'in_corso' | 'attesa_pagamento' | 'pagato' | 'completato'`, avanzato dai bottoni WhatsApp
@@ -180,6 +200,7 @@ app/
 ├── termini/page.tsx            — termini di servizio pubblici
 ├── robots.ts / sitemap.ts      — indicizzazione SEO del sito vetrina (Route Handler Metadata API)
 ├── login/page.tsx              — email/password + Google OAuth
+├── mfa/page.tsx                — verifica in due passaggi TOTP (attivazione per admin + verifica codice)
 ├── auth/callback/route.ts      — callback OAuth Supabase
 ├── dashboard/
 │   ├── layout.tsx              — sm:pl-56 pt-12 sm:pt-0 pb-20 sm:pb-0
@@ -191,6 +212,7 @@ app/
 │   ├── corse/
 │   │   ├── page.tsx            — lista corse con badge pagamento
 │   │   └── nuova/page.tsx      — form + Places Autocomplete
+│   ├── fdse/                   — foglio di servizio elettronico NCC (lista, controllo su strada, nuovo, [id], [id]/modifica, vettore)
 │   ├── cassa/page.tsx          — ledger saldo progressivo, filtro mese
 │   ├── spese/page.tsx          — CRUD spese standalone
 │   ├── carburante/page.tsx     — registro rifornimenti + targhe dinamiche
@@ -202,7 +224,9 @@ app/
 │   └── whatsapp/
 │       ├── page.tsx            — hub: webhook/callback URL, avvio flusso servizio, invio cliente/libero, storico
 │       └── template/page.tsx   — CRUD template con placeholder {{chiave}}
+├── fdse/verifica/[token]/     — PUBBLICA (token QR): vista in sola lettura per gli organi di controllo (+ /copia JSON)
 └── api/
+    ├── fdse/                   — POST crea foglio, PATCH [id] (bozza), POST [id]/azione, GET [id]/export, POST esibizione (token QR), GET esibizione/copia, POST malfunzionamenti
     ├── invia-email/route.ts    — POST Nodemailer Gmail SMTP
     └── whatsapp/
         ├── webhook/route.ts    — GET verifica Meta, POST eventi (bottoni/testo/ricevute stato)
@@ -308,6 +332,8 @@ da_iniziare --[▶️ Inizio corsa]--> in_corso --[🏁 Fine corsa]--> attesa_pa
 
 ## Sito vetrina pubblico
 
+`/fdse/verifica/[token]` è pubblica ma accessibile solo con token valido (hash in DB, scadenza 15 min).
+
 `/`, `/privacy`, `/termini` (+ `/robots.txt`, `/sitemap.xml`) sono pubblici — `proxy.ts` li esclude esplicitamente dal redirect a `/login` (bypassano del tutto la sessione Supabase, per superficie d'attacco minima). Tutto il resto (incluso `/dashboard/**`) resta protetto come prima.
 
 Obiettivo: dare a Meta/WhatsApp Business API un sito vetrina reale, statico, senza form né endpoint dinamici, che il crawler riesca a trovare e indicizzare (da qui `robots.ts`/`sitemap.ts` + meta tag canonical/OpenGraph in `app/page.tsx`) e che esponga i contenuti richiesti in fase di verifica business: nome attività, descrizione del servizio, contatti diretti (tel/email/WhatsApp via `tel:`/`mailto:`/`wa.me`, mai un form), privacy policy e termini di servizio.
@@ -323,6 +349,20 @@ Obiettivo: dare a Meta/WhatsApp Business API un sito vetrina reale, statico, sen
 Guscio nativo Capacitor (Android/iOS) che carica il deploy web esistente via
 `server.url` — vedi [`docs/app-mobile.md`](docs/app-mobile.md) per
 architettura, build locale e requisiti di pubblicazione sugli store.
+
+**Push** (`POST /api/push/send`): invia su tutti i canali disponibili — web push (VAPID,
+`push_subscriptions`), guscio Capacitor FCM/APNs (`lib/push-nativo.ts`, `push_tokens_nativi.app='capacitor'`)
+e app Expo (`lib/push-expo.ts`, `app='expo'`). Risponde 503 solo se nessun canale è configurato
+(niente VAPID, FCM, APNs e nessun device Expo registrato).
+
+### App autista Expo (`mobile/`)
+
+App nativa iOS/Android (Expo SDK 58, Expo Router, `src/app/`) per gli autisti:
+servizi del giorno, flusso stato servizio, coda offline, Face ID, push Expo.
+Progetto npm separato (`cd mobile && npm install`), escluso da tsconfig/eslint/Vercel della web app.
+API dedicate con auth Bearer (`lib/supabase/bearer.ts`): `POST /api/mobile/servizio`
+(macchina a stati in `lib/servizio.ts`, idempotente) e `POST/DELETE /api/mobile/push-token`.
+Dettagli in [`mobile/README.md`](mobile/README.md).
 
 ## Pattern da rispettare
 
@@ -349,6 +389,13 @@ import { House } from "@phosphor-icons/react/dist/ssr";
 ```
 
 ---
+
+## Qualità e CI
+
+- `.github/workflows/ci.yml`: lint, `tsc`, `npm test`, `npm run test:sql` (tutti i `tests/sql/*.test.mjs`
+  su PGlite via `tests/sql/run.mjs`), build, `npm audit --omit=dev --audit-level=high`
+- `.github/dependabot.yml`: aggiornamenti settimanali npm, mensili GitHub Actions
+- Nuove tabelle/policy: aggiungere una migrazione in `supabase/migrations/` e un test in `tests/sql/`
 
 ## Regole commit
 

@@ -1,5 +1,10 @@
 # App mobile (Capacitor)
 
+> **App autista Expo**: sul branch `app/expo-autista` c'è una seconda app,
+> nativa (Expo/React Native), pensata per gli store. Vedi
+> [`mobile/README.md`](../mobile/README.md). Il guscio Capacitor descritto qui
+> sotto resta per l'uso interno.
+
 ## Architettura scelta
 
 NoloTrack viene distribuito su mobile come **guscio nativo Capacitor che carica

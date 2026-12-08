@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import {
   House, Clock, Car, Wallet, Receipt, FileText, SignOut,
-  GasPump, Money, PaperPlaneTilt, CalendarBlank, Users, WhatsappLogo,
+  GasPump, Money, PaperPlaneTilt, CalendarBlank, Users, WhatsappLogo, ClipboardText,
 } from "@phosphor-icons/react";
 import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 import type { Permessi } from "@/lib/permessi";
@@ -25,6 +25,7 @@ const vociDesktop: VoceNav[] = [
   { href: "/dashboard",            label: "Home",       icon: House,          color: "text-primary",     sezione: "home" },
   { href: "/dashboard/turni",      label: "Turni",      icon: Clock,          color: "text-sky-400",     sezione: "turni" },
   { href: "/dashboard/corse",      label: "Corse",      icon: Car,            color: "text-emerald-400", sezione: "corse" },
+  { href: "/dashboard/fdse",       label: "FDSE",       icon: ClipboardText,  color: "text-teal-400",    sezione: "fdse" },
   { href: "/dashboard/cassa",      label: "Cassa",      icon: Wallet,         color: "text-amber-400",   sezione: "cassa" },
   { href: "/dashboard/spese",      label: "Spese",      icon: Receipt,        color: "text-rose-400",    sezione: "spese" },
   { href: "/dashboard/agenda",     label: "Agenda",     icon: CalendarBlank,  color: "text-indigo-400",  sezione: "agenda" },
@@ -36,7 +37,7 @@ const vociDesktop: VoceNav[] = [
   { href: "/dashboard/admin",      label: "Admin",      icon: Users,          color: "text-slate-400",   sezione: "admin" },
 ];
 
-const sezioniMobile = ["home", "turni", "corse", "cassa", "spese", "agenda", "carburante", "stipendio", "report", "invia", "whatsapp", "admin"];
+const sezioniMobile = ["home", "turni", "corse", "fdse", "cassa", "spese", "agenda", "carburante", "stipendio", "report", "invia", "whatsapp", "admin"];
 
 export default function NavBar({ userEmail, permessi }: { userEmail: string; permessi: Permessi }) {
   const pathname = usePathname();
