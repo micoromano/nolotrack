@@ -21,7 +21,7 @@ export default function PrivacyPage() {
             <h2 className="text-base font-medium mb-2">1. Titolare del trattamento</h2>
             <p>
               Il titolare del trattamento dei dati è {siteConfig.titolare}, in qualità di
-              esercente il servizio di Noleggio Con Conducente (NCC) "{siteConfig.nome}".
+              esercente il servizio di Noleggio Con Conducente (NCC) &ldquo;{siteConfig.nome}&rdquo;.
               Contatto: <a href={`mailto:${siteConfig.email}`} className="text-primary hover:underline">{siteConfig.email}</a>.
             </p>
           </section>

@@ -65,6 +65,10 @@ NEXT_PUBLIC_NCC_LICENSE=...             # Opzionale — numero di licenza NCC mo
 `proxy.ts` nella root — esporta `export async function proxy`:
 - Matcher esclude obbligatoriamente `auth` (per Google OAuth callback `/auth/callback`)
 - Pattern: `/((?!_next/static|_next/image|favicon.ico|api/auth|auth).*)`
+- **MFA**: su `/dashboard/**` manda a `/mfa?next=…` gli admin con sessione `aal1` e chiunque abbia
+  un secondo fattore da verificare (`statoMfa()` in `lib/auth-admin.ts`)
+- Le API (`/api/**`) non passano dal proxy: le API admin usano `verificaAccessoAdmin()` (admin + `aal2`)
+- `app/dashboard/admin/layout.tsx` blocca lato server chi non è admin
 
 ---
 
@@ -104,13 +108,17 @@ importo numeric, created_at timestamptz
 -- Policy: autista_id = auth.uid()
 ```
 
-**`configurazione_salario`**
+**`configurazione_salario`** (RLS) — `supabase/migrations/20261203_sicurezza_admin.sql`
 ```sql
 id uuid PK, tariffa_oraria numeric, percentuale_cash numeric,
 percentuale_carta numeric, percentuale_uber numeric, aggiornato_il timestamptz
 -- Percentuali come decimali: 0.35 = 35%
 -- Riga unica globale (no autista_id)
+-- SELECT: tutti gli autenticati; INSERT/UPDATE: solo e_admin() AND sessione_mfa(); niente DELETE
 ```
+
+**Funzioni di sicurezza** — `public.e_admin()` (ruolo admin da `ruolo_id`, fallback `autisti.ruolo`),
+`public.sessione_mfa()` (claim JWT `aal = 'aal2'`). Dettagli in [`docs/sicurezza.md`](docs/sicurezza.md).
 
 **`carburante`** (RLS) — SQL in `carburante_sql.sql`
 ```sql
@@ -180,6 +188,7 @@ app/
 ├── termini/page.tsx            — termini di servizio pubblici
 ├── robots.ts / sitemap.ts      — indicizzazione SEO del sito vetrina (Route Handler Metadata API)
 ├── login/page.tsx              — email/password + Google OAuth
+├── mfa/page.tsx                — verifica in due passaggi TOTP (attivazione per admin + verifica codice)
 ├── auth/callback/route.ts      — callback OAuth Supabase
 ├── dashboard/
 │   ├── layout.tsx              — sm:pl-56 pt-12 sm:pt-0 pb-20 sm:pb-0
@@ -349,6 +358,13 @@ import { House } from "@phosphor-icons/react/dist/ssr";
 ```
 
 ---
+
+## Qualità e CI
+
+- `.github/workflows/ci.yml`: lint, `tsc`, `npm test`, `npm run test:sql` (tutti i `tests/sql/*.test.mjs`
+  su PGlite via `tests/sql/run.mjs`), build, `npm audit --omit=dev --audit-level=high`
+- `.github/dependabot.yml`: aggiornamenti settimanali npm, mensili GitHub Actions
+- Nuove tabelle/policy: aggiungere una migrazione in `supabase/migrations/` e un test in `tests/sql/`
 
 ## Regole commit
 
