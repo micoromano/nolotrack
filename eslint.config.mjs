@@ -21,6 +21,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // App Expo: ha il suo lint (cd mobile && npx expo lint)
+    "mobile/**",
   ]),
 ]);
 

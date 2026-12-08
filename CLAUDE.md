@@ -350,6 +350,15 @@ Guscio nativo Capacitor (Android/iOS) che carica il deploy web esistente via
 `server.url` — vedi [`docs/app-mobile.md`](docs/app-mobile.md) per
 architettura, build locale e requisiti di pubblicazione sugli store.
 
+### App autista Expo (`mobile/`)
+
+App nativa iOS/Android (Expo SDK 58, Expo Router, `src/app/`) per gli autisti:
+servizi del giorno, flusso stato servizio, coda offline, Face ID, push Expo.
+Progetto npm separato (`cd mobile && npm install`), escluso da tsconfig/eslint/Vercel della web app.
+API dedicate con auth Bearer (`lib/supabase/bearer.ts`): `POST /api/mobile/servizio`
+(macchina a stati in `lib/servizio.ts`, idempotente) e `POST/DELETE /api/mobile/push-token`.
+Dettagli in [`mobile/README.md`](mobile/README.md).
+
 ## Pattern da rispettare
 
 **Date**: MAI `d.toISOString().split("T")[0]` per ottenere una data `YYYY-MM-DD` lato client —
