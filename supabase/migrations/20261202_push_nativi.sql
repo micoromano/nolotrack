@@ -17,4 +17,4 @@ alter table push_tokens_nativi enable row level security;
 
 drop policy if exists "push_tokens_nativi_owner" on push_tokens_nativi;
 create policy "push_tokens_nativi_owner" on push_tokens_nativi
-  for all using (autista_id = auth.uid()) with check (autista_id = auth.uid());
+  for all to authenticated using (autista_id = auth.uid()) with check (autista_id = auth.uid());
