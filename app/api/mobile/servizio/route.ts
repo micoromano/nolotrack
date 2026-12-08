@@ -8,11 +8,19 @@ import {
   valutaTransizione,
 } from "@/lib/servizio";
 import { inviaTesto, whatsappConfigurato } from "@/lib/whatsapp";
+import { momentoPerAzione, type EsitoFdse } from "@/lib/fdse-servizio";
+import { registraMomentoFdse } from "@/lib/fdse-servizio-server";
+import { leggiDatiFdse } from "@/lib/fdse-mobile";
 import type { TipoPagamento } from "@/types";
 
 /**
  * POST /api/mobile/servizio — avanza lo stato del servizio dall'app autista.
- * Body: { corsaId, azione: "inizio"|"fine_corsa"|"pagamento"|"fine_servizio", tipoPagamento? }
+ * Body: { corsaId, azione: "inizio"|"fine_corsa"|"pagamento"|"fine_servizio", tipoPagamento?,
+ *         posizione?: { lat, lng, accuratezza? }, km?, targa?, ritardoMs? }
+ *
+ * "Inizio corsa" e "Fine corsa" aggiornano anche il foglio FDSE della corsa
+ * (inizio / fine servizio, con GPS e orario del server; con i km crea il foglio
+ * e registra la partenza). L'esito FDSE è in `fdse` e non blocca mai il flusso.
  *
  * Stessa macchina a stati del flusso WhatsApp, con gli stessi messaggi di cortesia
  * al cliente (se WhatsApp è configurato e la corsa ha cliente_tel).
@@ -27,6 +35,11 @@ export async function POST(req: Request) {
     corsaId?: unknown;
     azione?: unknown;
     tipoPagamento?: unknown;
+    posizione?: unknown;
+    km?: unknown;
+    targa?: unknown;
+    ritardoMs?: unknown;
+    registratoIl?: unknown;
   } | null;
   const corsaId = typeof body?.corsaId === "string" ? body.corsaId : null;
   if (!corsaId || !/^[0-9a-f-]{36}$/i.test(corsaId)) {
@@ -46,14 +59,32 @@ export async function POST(req: Request) {
   // RLS: l'autista vede solo le proprie corse
   const { data: corsa, error } = await supabase
     .from("corse")
-    .select("id, autista_id, origine, destinazione, cliente_nome, cliente_tel, stato_servizio")
+    .select("id, autista_id, data, ora_partenza, origine, destinazione, cliente_nome, cliente_tel, agenzia, n_pax, stato_servizio")
     .eq("id", corsaId)
     .maybeSingle();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   if (!corsa) return NextResponse.json({ error: "Servizio non trovato" }, { status: 404 });
 
   const esito = valutaTransizione(corsa.stato_servizio, azione);
-  if (esito.tipo === "gia_fatto") return NextResponse.json({ ok: true, stato: corsa.stato_servizio, giaFatto: true });
+  // Foglio FDSE: anche sui retry (gia_fatto) — la registrazione è idempotente
+  const aggiornaFdse = async (): Promise<EsitoFdse | null> => {
+    const momento = momentoPerAzione(azione);
+    if (!momento) return null;
+    const dati = leggiDatiFdse(body);
+    return registraMomentoFdse({
+      supabase,
+      modalita: "utente",
+      autistaId: user.id,
+      corsa,
+      momento,
+      ...dati,
+      documentaRitardo: true,
+    });
+  };
+
+  if (esito.tipo === "gia_fatto") {
+    return NextResponse.json({ ok: true, stato: corsa.stato_servizio, giaFatto: true, fdse: await aggiornaFdse() });
+  }
   if (esito.tipo === "non_valida") return NextResponse.json({ error: esito.motivo }, { status: 409 });
 
   // Aggiornamento condizionato allo stato letto: evita doppie transizioni concorrenti (app + WhatsApp)
@@ -94,5 +125,5 @@ export async function POST(req: Request) {
     }
   }
 
-  return NextResponse.json({ ok: true, stato: esito.nuovoStato });
+  return NextResponse.json({ ok: true, stato: esito.nuovoStato, fdse: await aggiornaFdse() });
 }

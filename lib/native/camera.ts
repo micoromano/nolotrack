@@ -11,9 +11,8 @@ export interface FotoScattata {
  * Scatta una foto con la fotocamera nativa (o sceglie dalla galleria).
  * Nel browser ritorna null: lì si usa il normale `<input type="file" capture>`.
  *
- * Pensata per check-in/out veicolo (danni), scontrini carburante e spese:
- * l'upload andrà su Cloudflare R2 tramite URL firmati quando il modulo
- * allegati sarà pronto.
+ * Usata da components/allegati.tsx (pulsante "Foto" nel guscio Capacitor):
+ * l'immagine va su Cloudflare R2 tramite URL firmati (vedi docs/allegati.md).
  */
 export async function scattaFoto(sorgente: "camera" | "galleria" | "chiedi" = "camera"): Promise<FotoScattata | null> {
   if (!isNativo()) return null;

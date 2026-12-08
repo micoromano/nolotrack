@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient as createAdminClient, SupabaseClient } from "@supabase/supabase-js";
-import { verificaFirmaWebhook, inviaBottoni, inviaLista, inviaTesto } from "@/lib/whatsapp";
+import { verificaFirmaWebhook, inviaBottoni, inviaLista, inviaTesto, normalizzaNumero } from "@/lib/whatsapp";
+import { inRitardo, messaggioEsito, type EsitoFdse, type MomentoFdse } from "@/lib/fdse-servizio";
+import { registraMomentoFdse } from "@/lib/fdse-servizio-server";
 import type { TipoPagamento } from "@/types";
 
 function adminClient(): SupabaseClient {
@@ -84,6 +86,7 @@ interface MetaMessage {
   id: string;
   type: string;
   text?: { body: string };
+  location?: { latitude: number; longitude: number; name?: string; address?: string };
   interactive?: {
     type: "button_reply" | "list_reply";
     button_reply?: { id: string; title: string };
@@ -125,6 +128,12 @@ async function gestisciMessaggioInbound(supabase: SupabaseClient, msg: MetaMessa
 
   if (msg.type === "text" && msg.text) {
     await logInbound(supabase, msg.from, "testo", msg.text.body, msg.id);
+  }
+
+  if (msg.type === "location" && msg.location) {
+    // Le coordinate non finiscono nel log WhatsApp: stanno solo nel foglio FDSE
+    await logInbound(supabase, msg.from, "testo", "📍 Posizione condivisa", msg.id);
+    await gestisciPosizione(supabase, msg.from, msg.location);
   }
 }
 
@@ -171,6 +180,7 @@ async function gestisciClickBottone(supabase: SupabaseClient, from: string, butt
       { id: `step:fine_corsa:${corsaId}`, titolo: "🏁 Fine corsa" },
     ]);
     await logOutbound(supabase, corsa.autista_id, corsaId, "autista", from, "interactive_bottoni", "Fine corsa?", invio);
+    await avvisaFdse(supabase, from, corsa, "inizio");
 
     if (corsa.cliente_tel) {
       const testoCliente = `Buongiorno${corsa.cliente_nome ? " " + corsa.cliente_nome : ""}, il Suo autista NCC è in arrivo per il servizio ${corsa.origine} → ${corsa.destinazione}.`;
@@ -189,6 +199,7 @@ async function gestisciClickBottone(supabase: SupabaseClient, from: string, butt
       { id: `pagamento:noninc:${corsaId}`, titolo: "🚫 Non incassato" },
     ]);
     await logOutbound(supabase, corsa.autista_id, corsaId, "autista", from, "interactive_lista", "Forma di pagamento?", invio);
+    await avvisaFdse(supabase, from, corsa, "fine");
     return;
   }
 
@@ -238,4 +249,117 @@ async function logOutbound(
     stato: invio.ok ? "inviato" : "errore",
     errore_msg: invio.ok ? null : invio.error,
   });
+}
+
+// ─────────────────────────────────────────────────────
+// Foglio di servizio elettronico (FDSE)
+// Il click su un bottone non porta con sé la posizione: se il foglio della
+// corsa è pronto, il bot chiede di condividerla e il momento (inizio / fine
+// servizio) si registra quando arriva il messaggio di posizione, con l'orario
+// del server. Senza tabelle FDSE o vettore configurato non succede nulla.
+// ─────────────────────────────────────────────────────
+
+interface CorsaFdse {
+  id: string;
+  autista_id: string;
+  data: string;
+  ora_partenza: string;
+  origine: string;
+  destinazione: string;
+  cliente_nome?: string | null;
+  agenzia?: string | null;
+  n_pax?: number | null;
+  stato_servizio?: string | null;
+}
+
+const TESTO_POSIZIONE: Record<"inizio" | "fine", string> = {
+  inizio: "📍 Foglio di servizio: invia ora la tua posizione (📎 → Posizione → Invia la posizione attuale) per registrare l'inizio servizio.",
+  fine: "📍 Foglio di servizio: invia ora la tua posizione (📎 → Posizione → Invia la posizione attuale) per registrare la fine servizio.",
+};
+
+async function avvisaFdse(supabase: SupabaseClient, from: string, corsa: CorsaFdse, momento: "inizio" | "fine") {
+  const esito = await registraMomentoFdse({ supabase, modalita: "service", autistaId: corsa.autista_id, corsa, momento });
+  const testo = esito.stato === "posizione_mancante" ? TESTO_POSIZIONE[momento] : messaggioEsitoWhatsapp(esito);
+  if (!testo) return;
+  const invio = await inviaTesto(from, testo);
+  await logOutbound(supabase, corsa.autista_id, corsa.id, "autista", from, "testo", testo, invio);
+}
+
+/** Da WhatsApp non arrivano i km: niente messaggi per gli esiti che richiedono l'app o il web, salvo la partenza. */
+function messaggioEsitoWhatsapp(esito: EsitoFdse): string | null {
+  if (esito.stato === "non_disponibile" || esito.stato === "gia_registrato" || esito.stato === "vettore_mancante") return null;
+  if (esito.stato === "non_applicabile") return null;
+  return messaggioEsito(esito);
+}
+
+async function gestisciPosizione(
+  supabase: SupabaseClient,
+  from: string,
+  location: NonNullable<MetaMessage["location"]>
+) {
+  // Autista dal numero WhatsApp (stesso formato usato per l'invio)
+  const { data: autisti } = await supabase.from("autisti").select("id, telefono").not("telefono", "is", null);
+  const autista = (autisti ?? []).find((a) => a.telefono && normalizzaNumero(a.telefono) === normalizzaNumero(from));
+  if (!autista) return;
+
+  // Al massimo un foglio aperto per conducente (indice unico)
+  const { data: foglio, error } = await supabase
+    .from("fdse_fogli")
+    .select("id, stato, corsa_id")
+    .eq("autista_id", autista.id)
+    .in("stato", ["partito", "in_servizio"])
+    .not("corsa_id", "is", null)
+    .maybeSingle();
+  if (error || !foglio) return;
+
+  const { data: corsa } = await supabase
+    .from("corse")
+    .select("id, autista_id, data, ora_partenza, origine, destinazione, cliente_nome, agenzia, n_pax, stato_servizio")
+    .eq("id", foglio.corsa_id)
+    .maybeSingle();
+  if (!corsa) return;
+
+  const statoServizio = corsa.stato_servizio ?? "da_iniziare";
+  const momento: MomentoFdse | null =
+    foglio.stato === "partito" && statoServizio !== "da_iniziare" ? "inizio"
+    : foglio.stato === "in_servizio" && ["attesa_pagamento", "pagato", "completato"].includes(statoServizio) ? "fine"
+    : null;
+  if (!momento) return;
+
+  // La posizione deve arrivare subito dopo il bottone: l'orario registrato è quello di ricezione
+  const { data: click } = await supabase
+    .from("whatsapp_log")
+    .select("created_at")
+    .eq("telefono", from)
+    .eq("direzione", "in")
+    .eq("tipo", "bottone_click")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const registratoIl = click ? new Date(click.created_at).getTime() : null;
+  if (registratoIl == null || inRitardo(registratoIl)) {
+    const testo = "📋 FDSE: posizione arrivata troppo tardi rispetto al bottone, momento non registrato. Registralo dall'app o dal web.";
+    const invio = await inviaTesto(from, testo);
+    await logOutbound(supabase, autista.id, corsa.id, "autista", from, "testo", testo, invio);
+    return;
+  }
+
+  const esito = await registraMomentoFdse({
+    supabase,
+    modalita: "service",
+    autistaId: autista.id,
+    corsa,
+    momento,
+    posizione: {
+      lat: location.latitude,
+      lng: location.longitude,
+      accuratezza: null,
+      indirizzo: [location.name, location.address].filter(Boolean).join(", ") || null,
+    },
+    registratoIl,
+  });
+  const testo = messaggioEsito(esito);
+  if (!testo) return;
+  const invio = await inviaTesto(from, testo);
+  await logOutbound(supabase, autista.id, corsa.id, "autista", from, "testo", testo, invio);
 }

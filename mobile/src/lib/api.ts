@@ -17,7 +17,7 @@ export class ErroreApi extends Error {
  * Chiama le route /api/mobile/* della web app con il token Supabase come Bearer.
  * Lancia ErroreApi per risposte non-2xx e TypeError (fetch) per errori di rete.
  */
-export async function chiamaApi<T>(percorso: string, body: unknown, metodo: "POST" | "DELETE" = "POST"): Promise<T> {
+export async function chiamaApi<T>(percorso: string, body: unknown, metodo: "POST" | "DELETE" | "GET" = "POST"): Promise<T> {
   if (!API_URL) throw new ErroreApi("EXPO_PUBLIC_API_URL non configurato", 0, true);
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
@@ -26,7 +26,7 @@ export async function chiamaApi<T>(percorso: string, body: unknown, metodo: "POS
   const res = await fetch(`${API_URL}${percorso}`, {
     method: metodo,
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-    body: JSON.stringify(body),
+    ...(metodo === "GET" ? {} : { body: JSON.stringify(body) }),
   });
   const json = (await res.json().catch(() => ({}))) as { error?: string } & T;
   if (!res.ok) {
@@ -35,4 +35,9 @@ export async function chiamaApi<T>(percorso: string, body: unknown, metodo: "POS
     throw new ErroreApi(json.error ?? `Errore ${res.status}`, res.status, permanente);
   }
   return json;
+}
+
+/** GET su una route della web app con il token Supabase come Bearer. */
+export function leggiApi<T>(percorso: string): Promise<T> {
+  return chiamaApi<T>(percorso, undefined, "GET");
 }

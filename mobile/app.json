@@ -24,7 +24,10 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "permissions": ["android.permission.USE_BIOMETRIC", "android.permission.POST_NOTIFICATIONS"],
+      "permissions": [
+        "android.permission.USE_BIOMETRIC",
+        "android.permission.POST_NOTIFICATIONS"
+      ],
       "predictiveBackGestureEnabled": false
     },
     "plugins": [
@@ -48,6 +51,20 @@
         "expo-local-authentication",
         {
           "faceIDPermission": "NoloTrack usa Face ID per sbloccare l'app in modo rapido e sicuro."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "NoloTrack usa la posizione per registrare i luoghi di partenza, inizio e fine servizio sul foglio di servizio elettronico."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "NoloTrack usa la fotocamera per le foto di check-in/out del veicolo e delle ricevute.",
+          "photosPermission": "NoloTrack accede alle foto per allegare ricevute e documenti ai servizi.",
+          "microphonePermission": false
         }
       ]
     ],

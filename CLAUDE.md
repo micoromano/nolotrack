@@ -58,6 +58,10 @@ NEXT_PUBLIC_CONTACT_CITY=...            # Opzionale — zona di servizio mostrat
 NEXT_PUBLIC_NCC_LICENSE=...             # Opzionale — numero di licenza NCC mostrato sul sito vetrina
 FDSE_CERT_ISO27001=...                  # Estremi certificazione ISO/IEC 27001 (numero, ente, scadenza), stampati su ogni foglio di servizio
 FDSE_CERT_ISO25010=...                  # Estremi certificazione ISO/IEC 25010 dell'applicativo, stampati su ogni foglio di servizio
+R2_ACCOUNT_ID=...                       # Cloudflare R2 (allegati): ID account → endpoint https://<id>.r2.cloudflarestorage.com
+R2_ACCESS_KEY_ID=...                    # Token API R2 limitato al bucket (Object Read & Write)
+R2_SECRET_ACCESS_KEY=...
+R2_BUCKET=...                           # Bucket privato, es. nolotrack-allegati
 ```
 
 ---
@@ -165,6 +169,19 @@ errore_msg text, created_at timestamptz
 - Lato client usare `fetchFdse()` (`lib/fdse-guasti.ts`) per le chiamate FDSE: documenta in automatico i malfunzionamenti.
 - Test migrazione: `npm run test:sql` (PGlite)
 
+**FDSE ↔ flusso servizio** — `supabase/migrations/20261208_fdse_servizio.sql`: `fdse_azione_per_autista()` (solo
+`service_role`) per il webhook WhatsApp. Logica in `lib/fdse-servizio.ts` (`pianoFdse`, pura) e
+`lib/fdse-servizio-server.ts` (`registraMomentoFdse`): Inizio corsa → inizio servizio, Fine corsa → fine servizio
+(foglio in rientro), partenza/arrivo con km dall'app. Mai bloccante per il flusso del servizio. Vedi `docs/fdse.md`.
+
+**`allegati`** (RLS) — `supabase/migrations/20261208_allegati.sql`, dettagli in [`docs/allegati.md`](docs/allegati.md)
+```sql
+id uuid PK, autista_id uuid FK autisti, entita text CHECK IN ('corsa','spesa','carburante','fdse'),
+entita_id uuid, chiave_r2 text UNIQUE, nome_file text, content_type text, dimensione bigint (≤ 10 MB), created_at
+-- chiave_r2 = '<autista_id>/<entita>/<entita_id>/<uuid>.<ext>' (CHECK); SELECT/INSERT/DELETE autista_id = auth.uid()
+-- I file sono su Cloudflare R2 (bucket privato), mai su Supabase
+```
+
 **`autisti.telefono`** (SP7) — numero WhatsApp dell'autista, usato per avviare il flusso servizio
 **`corse.stato_servizio`** (SP7) — `'da_iniziare' | 'in_corso' | 'attesa_pagamento' | 'pagato' | 'completato'`, avanzato dai bottoni WhatsApp
 
@@ -226,6 +243,8 @@ app/
 │       └── template/page.tsx   — CRUD template con placeholder {{chiave}}
 ├── fdse/verifica/[token]/     — PUBBLICA (token QR): vista in sola lettura per gli organi di controllo (+ /copia JSON)
 └── api/
+    ├── allegati/               — GET elenco (URL firmati) / POST conferma, upload/ (URL PUT firmato), [id] GET download / DELETE — cookie o Bearer
+    ├── mobile/                 — Bearer (app Expo): servizio (stato + FDSE), fdse (stato foglio, partenza/arrivo), push-token
     ├── fdse/                   — POST crea foglio, PATCH [id] (bozza), POST [id]/azione, GET [id]/export, POST esibizione (token QR), GET esibizione/copia, POST malfunzionamenti
     ├── invia-email/route.ts    — POST Nodemailer Gmail SMTP
     └── whatsapp/
@@ -237,6 +256,7 @@ app/
 components/
 ├── navbar.tsx                  — sidebar desktop (11 voci) + bottom tabs mobile (scroll orizzontale)
 ├── place-autocomplete.tsx      — Google Places wrapper (lazy load)
+├── allegati.tsx                — upload/anteprima allegati R2 (spese, carburante, corse, FDSE); Capacitor → scattaFoto()
 └── ui/                         — shadcn components
 
 lib/
@@ -246,6 +266,10 @@ lib/
 │   └── server.ts               — createClient() per server components
 ├── pdf-allegati.tsx            — generatori PDF base64 (rapportino/stipendio/carburante)
 ├── email-content.ts            — generatori testo email per anteprima
+├── allegati.ts / allegati-server.ts — validazione file, chiavi R2, verifica entità
+├── r2.ts                       — URL presigned SigV4 (aws4fetch), HEAD/DELETE su R2
+├── fdse-servizio.ts / fdse-servizio-server.ts — collegamento flusso servizio ↔ foglio FDSE
+├── supabase/richiesta.ts       — utente da cookie o da Authorization: Bearer
 ├── whatsapp.ts                 — client Meta Cloud API (invio testo/bottoni/lista, firma webhook, placeholder)
 └── utils.ts                    — cn(), isoDataLocale(), rangeMese()
 
@@ -313,6 +337,8 @@ da_iniziare --[▶️ Inizio corsa]--> in_corso --[🏁 Fine corsa]--> attesa_pa
 
 - Ogni step aggiorna `corse.stato_servizio` (e `tipo_pagamento` alla scelta del pagamento) e logga in `whatsapp_log`.
 - Al passaggio a `in_corso` e a `completato`, se `corse.cliente_tel` è valorizzato, viene inviato automaticamente un messaggio di cortesia al cliente.
+- **FDSE**: dopo Inizio corsa / Fine corsa, se il foglio della corsa è pronto il bot chiede di condividere la posizione;
+  il messaggio `location` (entro 3 min dal bottone) registra inizio / fine servizio con orario del server.
 
 **Setup webhook Meta:**
 1. Meta for Developers → app → WhatsApp → Configuration → Callback URL = `{NEXT_PUBLIC_APP_URL}/api/whatsapp/webhook`, Verify token = `META_WHATSAPP_VERIFY_TOKEN`
@@ -361,7 +387,9 @@ App nativa iOS/Android (Expo SDK 58, Expo Router, `src/app/`) per gli autisti:
 servizi del giorno, flusso stato servizio, coda offline, Face ID, push Expo.
 Progetto npm separato (`cd mobile && npm install`), escluso da tsconfig/eslint/Vercel della web app.
 API dedicate con auth Bearer (`lib/supabase/bearer.ts`): `POST /api/mobile/servizio`
-(macchina a stati in `lib/servizio.ts`, idempotente) e `POST/DELETE /api/mobile/push-token`.
+(macchina a stati in `lib/servizio.ts`, idempotente; con GPS aggiorna il foglio FDSE), `GET/POST /api/mobile/fdse`
+(stato foglio, partenza/arrivo con km) e `POST/DELETE /api/mobile/push-token`. Foto della corsa su R2 tramite
+`/api/allegati*` nella coda offline. Dipendenze Expo: `EXPO_OFFLINE=1 npx expo install <pkg>`.
 Dettagli in [`mobile/README.md`](mobile/README.md).
 
 ## Pattern da rispettare

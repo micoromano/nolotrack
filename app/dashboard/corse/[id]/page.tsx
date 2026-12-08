@@ -12,6 +12,7 @@ import {
 } from "@phosphor-icons/react";
 import Link from "next/link";
 import PlaceAutocomplete from "@/components/place-autocomplete";
+import Allegati from "@/components/allegati";
 
 const pagamentoPills: {
   value: TipoPagamento; label: string; icon: React.ElementType;
@@ -273,6 +274,7 @@ export default function EditaCorsaPage() {
             </div>
           </form>
         </div>
+        <Allegati entita="corsa" entitaId={id} titolo="Foto e documenti" className="max-w-3xl mt-6" />
       </div>
     </div>
   );

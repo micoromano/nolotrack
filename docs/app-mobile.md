@@ -65,7 +65,7 @@ Google Play "webview spam").
 | Tap su notifica → pagina | `pushNotificationActionPerformed` → `router.push(data.url)` | |
 | Tasto indietro Android | `@capacitor/app` | Indietro nella cronologia, esce solo dalla home |
 | Status bar + splash | `@capacitor/status-bar`, `@capacitor/splash-screen` | Colori del tema scuro |
-| Fotocamera | `lib/native/camera.ts` → `scattaFoto()` | Pronta per check-in/out danni e scontrini, da collegare all'upload su R2 |
+| Fotocamera | `lib/native/camera.ts` → `scattaFoto()` | Usata dal componente allegati (`components/allegati.tsx`): foto su Cloudflare R2, vedi [`allegati.md`](allegati.md) |
 
 `NativeBridge` è montato in `app/dashboard/layout.tsx` e nel browser non fa nulla
 (`Capacitor.isNativePlatform()` è false).
