@@ -46,3 +46,7 @@ yarn-error.*
 # progetti nativi generati da `expo prebuild` / `expo run`
 /ios
 /android
+
+# Firebase (contiene chiavi del progetto)
+google-services.json
+GoogleService-Info.plist

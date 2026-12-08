@@ -63,6 +63,7 @@ R2_ACCESS_KEY_ID=...                    # Token API R2 limitato al bucket (Objec
 R2_SECRET_ACCESS_KEY=...
 R2_BUCKET=...                           # Bucket privato, es. nolotrack-allegati
 R2_JURISDICTION=eu                      # Bucket creato con giurisdizione UE (endpoint <id>.eu.r2.cloudflarestorage.com)
+CRON_SECRET=...                         # ≥16 caratteri: Vercel Cron lo invia come Bearer ai job in vercel.json (pulizia orfani R2)
 ```
 
 ---
@@ -183,6 +184,18 @@ entita_id uuid, chiave_r2 text UNIQUE, nome_file text, content_type text, dimens
 -- I file sono su Cloudflare R2 (bucket privato), mai su Supabase
 ```
 
+**`richieste_cancellazione`** (RLS) — `supabase/migrations/20261209_cancellazione_account.sql`
+```sql
+id uuid PK, autista_id uuid (senza FK: sopravvive alla cancellazione), email text, motivo text,
+stato text CHECK IN ('richiesta','completata','annullata'), esito text CHECK IN ('eliminato','anonimizzato'),
+richiesta_at timestamptz, chiusa_at timestamptz
+-- una sola 'richiesta' aperta per utente; l'utente crea/annulla la propria, l'admin (e_admin()) legge tutte;
+-- il completamento lo scrive /api/admin/cancellazioni/[id] con la service role
+```
+Cancellazione (`lib/cancellazione.ts` pura, `lib/cancellazione-server.ts`): file R2 sempre eliminati; senza dati FDSE
+`auth.admin.deleteUser` (cascade su corse/turni/spese…), con dati FDSE (ON DELETE RESTRICT, conservazione per legge)
+profilo anonimizzato + accesso bannato. Un admin non può eseguire la cancellazione di sé stesso.
+
 **`autisti.telefono`** (SP7) — numero WhatsApp dell'autista, usato per avviare il flusso servizio
 **`corse.stato_servizio`** (SP7) — `'da_iniziare' | 'in_corso' | 'attesa_pagamento' | 'pagato' | 'completato'`, avanzato dai bottoni WhatsApp
 
@@ -216,6 +229,7 @@ app/
 ├── page.tsx                    — sito vetrina pubblico (nessun form, nessuna auth), dati da lib/site-config.ts
 ├── privacy/page.tsx            — informativa privacy pubblica (richiesta da Meta per WhatsApp Business API)
 ├── termini/page.tsx            — termini di servizio pubblici
+├── eliminazione-account/page.tsx — PUBBLICA: come chiedere la cancellazione (richiesta da Google Play)
 ├── robots.ts / sitemap.ts      — indicizzazione SEO del sito vetrina (Route Handler Metadata API)
 ├── login/page.tsx              — email/password + Google OAuth
 ├── mfa/page.tsx                — verifica in due passaggi TOTP (attivazione per admin + verifica codice)
@@ -239,11 +253,16 @@ app/
 │   │   ├── page.tsx            — rapportino giornaliero + PDF download
 │   │   └── pdf.tsx             — PDF component (esporta RapportinoDoc + Props)
 │   ├── invia/page.tsx          — composizione email + allegati PDF
+│   ├── account/                — "Il tuo account": email + richiesta di cancellazione (link da navbar)
+│   ├── admin/cancellazioni/    — richieste di cancellazione da eseguire entro 30 giorni (admin + MFA)
 │   └── whatsapp/
 │       ├── page.tsx            — hub: webhook/callback URL, avvio flusso servizio, invio cliente/libero, storico
 │       └── template/page.tsx   — CRUD template con placeholder {{chiave}}
 ├── fdse/verifica/[token]/     — PUBBLICA (token QR): vista in sola lettura per gli organi di controllo (+ /copia JSON)
 └── api/
+    ├── account/cancellazione/  — GET stato / POST richiesta ({conferma:"ELIMINA"}) / DELETE annulla — cookie o Bearer
+    ├── admin/cancellazioni/[id] — POST esegue la cancellazione (admin + aal2, service role)
+    ├── cron/pulizia-r2/        — GET da Vercel Cron (vercel.json, ogni notte): elimina file R2 non confermati da >24h
     ├── allegati/               — GET elenco (URL firmati) / POST conferma, upload/ (URL PUT firmato), [id] GET download / DELETE — cookie o Bearer
     ├── mobile/                 — Bearer (app Expo): servizio (stato + FDSE), fdse (stato foglio, partenza/arrivo), push-token
     ├── fdse/                   — POST crea foglio, PATCH [id] (bozza), POST [id]/azione, GET [id]/export, POST esibizione (token QR), GET esibizione/copia, POST malfunzionamenti
@@ -361,7 +380,7 @@ da_iniziare --[▶️ Inizio corsa]--> in_corso --[🏁 Fine corsa]--> attesa_pa
 
 `/fdse/verifica/[token]` è pubblica ma accessibile solo con token valido (hash in DB, scadenza 15 min).
 
-`/`, `/privacy`, `/termini` (+ `/robots.txt`, `/sitemap.xml`) sono pubblici — `proxy.ts` li esclude esplicitamente dal redirect a `/login` (bypassano del tutto la sessione Supabase, per superficie d'attacco minima). Tutto il resto (incluso `/dashboard/**`) resta protetto come prima.
+`/`, `/privacy`, `/termini`, `/eliminazione-account` (+ `/robots.txt`, `/sitemap.xml`) sono pubblici — `proxy.ts` li esclude esplicitamente dal redirect a `/login` (bypassano del tutto la sessione Supabase, per superficie d'attacco minima). Tutto il resto (incluso `/dashboard/**`) resta protetto come prima.
 
 Obiettivo: dare a Meta/WhatsApp Business API un sito vetrina reale, statico, senza form né endpoint dinamici, che il crawler riesca a trovare e indicizzare (da qui `robots.ts`/`sitemap.ts` + meta tag canonical/OpenGraph in `app/page.tsx`) e che esponga i contenuti richiesti in fase di verifica business: nome attività, descrizione del servizio, contatti diretti (tel/email/WhatsApp via `tel:`/`mailto:`/`wa.me`, mai un form), privacy policy e termini di servizio.
 

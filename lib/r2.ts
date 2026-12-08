@@ -97,3 +97,51 @@ export async function eliminaOggetto(cfg: ConfigR2, chiave: string): Promise<voi
   // 204 anche se l'oggetto non esiste già più
   if (!res.ok && res.status !== 404) throw new Error(`R2 DELETE ${res.status}`);
 }
+
+export interface OggettoR2 {
+  chiave: string;
+  dimensione: number;
+  modificato: Date;
+}
+
+function decodificaXml(s: string): string {
+  return s
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+}
+
+/** Interpreta la risposta XML di ListObjectsV2 (esportata per i test). */
+export function interpretaLista(xml: string): { oggetti: OggettoR2[]; prossimo: string | null } {
+  const oggetti: OggettoR2[] = [];
+  for (const m of xml.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)) {
+    const blocco = m[1];
+    const chiave = /<Key>([\s\S]*?)<\/Key>/.exec(blocco)?.[1];
+    const data = /<LastModified>([\s\S]*?)<\/LastModified>/.exec(blocco)?.[1];
+    const size = /<Size>(\d+)<\/Size>/.exec(blocco)?.[1];
+    if (!chiave || !data) continue;
+    oggetti.push({ chiave: decodificaXml(chiave), modificato: new Date(data), dimensione: Number(size ?? 0) });
+  }
+  const troncato = /<IsTruncated>true<\/IsTruncated>/.test(xml);
+  const token = /<NextContinuationToken>([\s\S]*?)<\/NextContinuationToken>/.exec(xml)?.[1];
+  return { oggetti, prossimo: troncato && token ? decodificaXml(token) : null };
+}
+
+/** Elenca gli oggetti del bucket (opzionalmente sotto un prefisso), fino a `massimo`. */
+export async function elencaOggetti(cfg: ConfigR2, prefisso = "", massimo = 5000): Promise<OggettoR2[]> {
+  const base = urlOggetto(cfg, "").replace(/\/$/, "");
+  const risultato: OggettoR2[] = [];
+  let token: string | null = null;
+  do {
+    const url = new URL(base);
+    url.searchParams.set("list-type", "2");
+    url.searchParams.set("max-keys", "1000");
+    if (prefisso) url.searchParams.set("prefix", prefisso);
+    if (token) url.searchParams.set("continuation-token", token);
+    const res = await client(cfg).fetch(url.toString(), { method: "GET" });
+    if (!res.ok) throw new Error(`R2 LIST ${res.status}`);
+    const pagina = interpretaLista(await res.text());
+    risultato.push(...pagina.oggetti);
+    token = pagina.prossimo;
+  } while (token && risultato.length < massimo);
+  return risultato.slice(0, massimo);
+}

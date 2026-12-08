@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { statoMfa } from "@/lib/auth-admin";
 
-const PUBLIC_PATHS = new Set(["/", "/privacy", "/termini"]);
+const PUBLIC_PATHS = new Set(["/", "/privacy", "/termini", "/eliminazione-account"]);
 
 export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;

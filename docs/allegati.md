@@ -60,9 +60,9 @@ client ──DELETE /api/allegati/[id]──▶ elimina l'oggetto R2 e poi la ri
 5. Vercel → Environment Variables (Production e Preview): `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`,
    `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` e, se il bucket è stato creato con giurisdizione UE
    (consigliato per GDPR), `R2_JURISDICTION=eu`; poi redeploy.
-6. Facoltativo: regola di lifecycle sul bucket per oggetti orfani (upload mai confermati) — es.
-   eliminare dopo N giorni gli oggetti senza riga in `allegati` richiede un job; per ora la
-   conferma elimina gli oggetti non validi e un upload non confermato resta orfano.
+6. File orfani (upload mai confermati): li elimina ogni notte `GET /api/cron/pulizia-r2`
+   (Vercel Cron, `vercel.json`) se più vecchi di 24 ore e senza riga in `allegati`.
+   Serve la variabile `CRON_SECRET` (almeno 16 caratteri) su Vercel; senza, il job risponde 401.
 
 ## Test
 
