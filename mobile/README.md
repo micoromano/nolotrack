@@ -13,6 +13,7 @@ nella root) resta per l'uso interno.
 | Servizi | `src/app/index.tsx` | Corse del giorno, navigazione tra giorni, totale, pull-to-refresh |
 | Dettaglio servizio | `src/app/corsa/[id].tsx` | Flusso Inizio corsa → Fine corsa → Pagamento → Fine servizio, navigatore, chiama/WhatsApp cliente, foglio di servizio (FDSE), foto |
 | Nuova corsa | `src/app/nuova-corsa.tsx` | Inserimento rapido, funziona offline |
+| Elimina account | `src/app/elimina-account.tsx` | Richiesta di cancellazione (obbligatoria per App Store e Play), annullabile |
 | Impostazioni | `src/app/impostazioni.tsx` | Face ID/impronta, stato sincronizzazione, errori, logout |
 
 **Offline-first** (`src/lib/coda.ts`): ogni modifica aggiorna subito la cache
@@ -88,6 +89,9 @@ npx eas-cli@latest submit --platform ios|android
 ```
 
 - Credenziali push: `npx eas-cli@latest credentials` (chiave APNs e FCM v1 caricate su EAS).
+- Firebase Android: `npx eas-cli@latest env:create --type file --name GOOGLE_SERVICES_JSON --value ./google-services.json`
+  (letto da `app.config.ts`; il file non va committato). In locale: `GOOGLE_SERVICES_JSON=./google-services.json`.
+- Cancellazione account: in App Store Connect e Play Console indicare `https://nolotrack.it/eliminazione-account`.
 - Permessi dichiarati in `app.json`: posizione "in uso" (luoghi del foglio FDSE), fotocamera e foto (allegati). Nessuna localizzazione in background.
 - Bundle id: `com.nolotrack.autista` (diverso dal guscio Capacitor `com.nolotrack.app`, così possono convivere sullo stesso telefono).
 - Store: account Apple Developer come organizzazione (D-U-N-S della SAS), privacy policy già su `/privacy`, cancellazione account da offrire in app prima della submission su App Store.
@@ -95,5 +99,4 @@ npx eas-cli@latest submit --platform ios|android
 ## Prossimi passi
 
 - Esibizione del foglio agli organi di controllo (QR) direttamente dall'app (oggi dal web).
-- Cancellazione account in-app (obbligatoria per App Store).
 - Indirizzi con Places Autocomplete anche nella nuova corsa.

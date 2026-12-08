@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import {
   House, Clock, Car, Wallet, Receipt, FileText, SignOut,
-  GasPump, Money, PaperPlaneTilt, CalendarBlank, Users, WhatsappLogo, ClipboardText,
+  GasPump, Money, PaperPlaneTilt, CalendarBlank, Users, WhatsappLogo, ClipboardText, UserCircle,
 } from "@phosphor-icons/react";
 import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 import type { Permessi } from "@/lib/permessi";
@@ -118,7 +118,14 @@ export default function NavBar({ userEmail, permessi }: { userEmail: string; per
               <option value="system">💻 Sistema</option>
             </select>
           </div>
-          <p className="text-xs text-on-surface-variant px-1 truncate">{userEmail}</p>
+          <Link
+            href="/dashboard/account"
+            className="flex items-center gap-1.5 text-xs text-on-surface-variant hover:text-foreground px-1 truncate"
+            title="Il tuo account"
+          >
+            <UserCircle size={14} weight={pathname.startsWith("/dashboard/account") ? "fill" : "regular"} className="shrink-0" />
+            <span className="truncate">{userEmail}</span>
+          </Link>
           <PushSubscribe />
           <button
             onClick={esci}
@@ -148,6 +155,9 @@ export default function NavBar({ userEmail, permessi }: { userEmail: string; per
             <option value="light">☀️</option>
             <option value="system">💻</option>
           </select>
+          <Link href="/dashboard/account" className="text-on-surface-variant p-1" aria-label="Il tuo account">
+            <UserCircle size={18} weight={pathname.startsWith("/dashboard/account") ? "fill" : "bold"} />
+          </Link>
           <button onClick={esci} className="text-on-surface-variant p-1">
             <SignOut size={18} weight="bold" />
           </button>

@@ -1,4 +1,5 @@
 import Constants from "expo-constants";
+import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Alert, ScrollView, Switch, Text, View } from "react-native";
 import { Bottone, Card, stili as ui } from "@/components/ui";
@@ -95,6 +96,7 @@ export default function Impostazioni() {
       </Card>
 
       <Bottone variante="pericolo" titolo="Esci" onPress={esci} />
+      <Bottone variante="secondario" titolo="Elimina account" onPress={() => router.push("/elimina-account")} />
       <Text style={[ui.secondario, { textAlign: "center" }]}>
         NoloTrack Autista v{Constants.expoConfig?.version ?? "?"}
       </Text>

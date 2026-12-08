@@ -82,6 +82,7 @@ function Navigazione() {
           <Stack.Screen name="corsa/[id]" options={{ title: "Servizio" }} />
           <Stack.Screen name="nuova-corsa" options={{ title: "Nuova corsa", presentation: "modal" }} />
           <Stack.Screen name="impostazioni" options={{ title: "Impostazioni" }} />
+          <Stack.Screen name="elimina-account" options={{ title: "Elimina account" }} />
         </Stack.Protected>
         <Stack.Protected guard={!loggato}>
           <Stack.Screen name="login" options={{ headerShown: false }} />

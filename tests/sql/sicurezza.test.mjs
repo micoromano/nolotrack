@@ -39,8 +39,22 @@ await db.exec(`
     ('${ADMIN}','Marco','autista',(SELECT id FROM ruoli WHERE nome='admin')),
     ('${AUTISTA}','Luca','admin',(SELECT id FROM ruoli WHERE nome='autista')),
     ('${LEGACY}','Vecchio','admin',NULL);
+  -- Stato di produzione prima della migrazione: policy storiche permissive (SP5)
+  CREATE TABLE configurazione_salario (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tariffa_oraria numeric(10,4) NOT NULL DEFAULT 0,
+    percentuale_cash numeric(5,4) NOT NULL DEFAULT 0, percentuale_carta numeric(5,4) NOT NULL DEFAULT 0,
+    percentuale_uber numeric(5,4) NOT NULL DEFAULT 0, aggiornato_il timestamptz NOT NULL DEFAULT now());
+  ALTER TABLE configurazione_salario ENABLE ROW LEVEL SECURITY;
+  CREATE POLICY "solo admin modifica configurazione" ON configurazione_salario
+    USING (EXISTS (SELECT 1 FROM autisti WHERE autisti.id = auth.uid() AND autisti.ruolo = 'admin'));
+  CREATE POLICY "tutti leggono configurazione" ON configurazione_salario FOR SELECT USING (true);
 `);
 await db.exec(migration);
+{
+  const p = (await db.query(`SELECT policyname FROM pg_policies WHERE tablename = 'configurazione_salario' ORDER BY 1`)).rows.map(r => r.policyname);
+  check(!p.includes("solo admin modifica configurazione") && !p.includes("tutti leggono configurazione"),
+    "le policy storiche permissive vengono rimosse");
+}
 console.log("Migrazione applicata. Seconda esecuzione (idempotenza)…");
 await db.exec(migration);
 await db.exec(`

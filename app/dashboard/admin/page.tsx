@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Users, Shield, ArrowRight } from "@phosphor-icons/react/dist/ssr";
+import { Users, Shield, Trash } from "@phosphor-icons/react/dist/ssr";
 
 export default function AdminPage() {
   return (
@@ -33,6 +33,18 @@ export default function AdminPage() {
           <div>
             <p className="text-sm font-semibold text-foreground">Ruoli e permessi</p>
             <p className="text-xs text-on-surface-variant">Configura accessi per sezione</p>
+          </div>
+        </Link>
+        <Link
+          href="/dashboard/admin/cancellazioni"
+          className="flex items-center gap-4 glass-card rounded-2xl p-4 hover:border-primary/50 transition-all duration-300 group"
+        >
+          <div className="w-10 h-10 rounded-xl bg-rose-400/15 text-rose-400 flex items-center justify-center">
+            <Trash size={20} weight="fill" />
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-foreground">Cancellazioni account</p>
+            <p className="text-xs text-on-surface-variant">Richieste da eseguire entro 30 giorni</p>
           </div>
         </Link>
       </div>
