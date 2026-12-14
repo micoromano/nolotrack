@@ -63,7 +63,8 @@ R2_ACCESS_KEY_ID=...                    # Token API R2 limitato al bucket (Objec
 R2_SECRET_ACCESS_KEY=...
 R2_BUCKET=...                           # Bucket privato, es. nolotrack-allegati
 R2_JURISDICTION=eu                      # Bucket creato con giurisdizione UE (endpoint <id>.eu.r2.cloudflarestorage.com)
-CRON_SECRET=...                         # ≥16 caratteri: Vercel Cron lo invia come Bearer ai job in vercel.json (pulizia orfani R2)
+CRON_SECRET=...                         # ≥16 caratteri: Vercel Cron lo invia come Bearer ai job in vercel.json (pulizia orfani R2, salute Supabase)
+ALERT_EMAIL=...                         # Opzionale — destinatario delle mail "Supabase non risponde" (default: GMAIL_USER)
 ```
 
 ---
@@ -230,6 +231,7 @@ app/
 ├── privacy/page.tsx            — informativa privacy pubblica (richiesta da Meta per WhatsApp Business API)
 ├── termini/page.tsx            — termini di servizio pubblici
 ├── eliminazione-account/page.tsx — PUBBLICA: come chiedere la cancellazione (richiesta da Google Play)
+├── non-disponibile/page.tsx    — PUBBLICA: pagina di cortesia quando Supabase non risponde (riprova automatica + segnalazione)
 ├── robots.ts / sitemap.ts      — indicizzazione SEO del sito vetrina (Route Handler Metadata API)
 ├── login/page.tsx              — email/password + Google OAuth
 ├── mfa/page.tsx                — verifica in due passaggi TOTP (attivazione per admin + verifica codice)
@@ -263,6 +265,8 @@ app/
     ├── account/cancellazione/  — GET stato / POST richiesta ({conferma:"ELIMINA"}) / DELETE annulla — cookie o Bearer
     ├── admin/cancellazioni/[id] — POST esegue la cancellazione (admin + aal2, service role)
     ├── cron/pulizia-r2/        — GET da Vercel Cron (vercel.json, ogni notte): elimina file R2 non confermati da >24h
+    ├── cron/salute-supabase/   — GET da Vercel Cron (ogni giorno): keep-alive anti-ibernazione + mail se Supabase non risponde
+    ├── salute/segnala/         — POST pubblica: il client segnala Supabase giù; mail solo se il server conferma (max 1/30 min)
     ├── allegati/               — GET elenco (URL firmati) / POST conferma, upload/ (URL PUT firmato), [id] GET download / DELETE — cookie o Bearer
     ├── mobile/                 — Bearer (app Expo): servizio (stato + FDSE), fdse (stato foglio, partenza/arrivo), push-token
     ├── fdse/                   — POST crea foglio, PATCH [id] (bozza), POST [id]/azione, GET [id]/export, POST esibizione (token QR), GET esibizione/copia, POST malfunzionamenti
@@ -411,6 +415,15 @@ API dedicate con auth Bearer (`lib/supabase/bearer.ts`): `POST /api/mobile/servi
 (stato foglio, partenza/arrivo con km) e `POST/DELETE /api/mobile/push-token`. Foto della corsa su R2 tramite
 `/api/allegati*` nella coda offline. Dipendenze Expo: `EXPO_OFFLINE=1 npx expo install <pkg>`.
 Dettagli in [`mobile/README.md`](mobile/README.md).
+
+## Errori Supabase transitori (52x, ibernazione)
+
+`lib/salute-supabase.ts` (puro): `creaFetchConRiprova()` è passato come `global.fetch` ai client Supabase
+(browser, server, proxy) e ripete con attese 1s/3s/6s gli errori Cloudflare/gateway — scritture solo per
+521/523/525/526, dove la richiesta non è mai arrivata all'origine. Se anche l'ultimo tentativo fallisce il client
+browser chiama `POST /api/salute/segnala`. `proxy.ts`: se `auth.getUser()` fallisce per Supabase giù
+(`erroreServizioAuth`) manda a `/non-disponibile?next=…` invece che al login. Server: `lib/salute-supabase-server.ts`
+(`verificaSupabase`, `inviaAlert` via Gmail SMTP verso `ALERT_EMAIL`/`GMAIL_USER`).
 
 ## Pattern da rispettare
 
