@@ -19,3 +19,21 @@ describe("ritorno OAuth nell'app", () => {
     expect(leggiRitornoOAuth(REDIRECT_NATIVO)).toEqual({ tipo: "errore", messaggio: "Codice di accesso mancante" });
   });
 });
+
+import { ritornoGiaGestito, segnaRitornoGestito } from "@/lib/native/oauth";
+
+describe("ritorno OAuth gestito una sola volta", () => {
+  it("ricorda gli URL già gestiti", () => {
+    const mem = new Map<string, string>();
+    const storage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) };
+    const url = `${REDIRECT_NATIVO}?code=xyz`;
+    expect(ritornoGiaGestito(url, storage)).toBe(false);
+    segnaRitornoGestito(url, storage);
+    expect(ritornoGiaGestito(url, storage)).toBe(true);
+    expect(ritornoGiaGestito(`${REDIRECT_NATIVO}?code=altro`, storage)).toBe(false);
+  });
+  it("senza storage non blocca", () => {
+    expect(ritornoGiaGestito("x", null)).toBe(false);
+    expect(() => segnaRitornoGestito("x", null)).not.toThrow();
+  });
+});

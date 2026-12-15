@@ -41,6 +41,40 @@ export function leggiRitornoOAuth(url: string): EsitoRitornoOAuth {
   return { tipo: "codice", codice };
 }
 
+/**
+ * Un ritorno OAuth va gestito una volta sola: il codice vale una volta, e
+ * `getLaunchUrl()` restituisce lo stesso URL per tutta la vita dell'app (anche
+ * dopo un reload della WebView). Teniamo in sessionStorage gli URL già gestiti.
+ */
+const CHIAVE_RITORNI_GESTITI = "nolotrack_oauth_ritorni_gestiti";
+
+export function ritornoGiaGestito(chiave: string, storage: Pick<Storage, "getItem"> | null): boolean {
+  try {
+    const usati: string[] = JSON.parse(storage?.getItem(CHIAVE_RITORNI_GESTITI) ?? "[]");
+    return usati.includes(chiave);
+  } catch {
+    return false;
+  }
+}
+
+export function segnaRitornoGestito(chiave: string, storage: Pick<Storage, "getItem" | "setItem"> | null): void {
+  if (!storage) return;
+  try {
+    const usati: string[] = JSON.parse(storage.getItem(CHIAVE_RITORNI_GESTITI) ?? "[]");
+    storage.setItem(CHIAVE_RITORNI_GESTITI, JSON.stringify([...usati, chiave].slice(-10)));
+  } catch {
+    /* storage non disponibile: al peggio un secondo scambio fallisce e mostra l'errore */
+  }
+}
+
+function sessionStorageSicuro(): Storage | null {
+  try {
+    return typeof window !== "undefined" ? window.sessionStorage : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Avvia il login Google nel browser di sistema. */
 export async function accediConGoogleNativo(supabase: SupabaseClient): Promise<string | null> {
   const { data, error } = await supabase.auth.signInWithOAuth({
@@ -60,6 +94,9 @@ export async function accediConGoogleNativo(supabase: SupabaseClient): Promise<s
 export async function completaLoginNativo(supabase: SupabaseClient, url: string): Promise<string | null> {
   const esito = leggiRitornoOAuth(url);
   if (!esito) return null;
+  const storage = sessionStorageSicuro();
+  if (ritornoGiaGestito(url, storage)) return null; // già gestito (es. avvio a freddo + evento, reload)
+  segnaRitornoGestito(url, storage);
   const { Browser } = await import("@capacitor/browser");
   await Browser.close().catch(() => {}); // su Android la Custom Tab può essersi già chiusa
   if (esito.tipo === "errore") return `/login?errore=${encodeURIComponent(esito.messaggio)}`;

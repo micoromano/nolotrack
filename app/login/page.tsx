@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
-import { Car, EnvelopeSimple, Lock, ArrowRight, Warning } from "@phosphor-icons/react";
+import { ArrowRight, Warning } from "@phosphor-icons/react";
 import { isNativo } from "@/lib/native/platform";
 import { accediConGoogleNativo } from "@/lib/native/oauth";
 
@@ -70,83 +70,81 @@ export default function LoginPage() {
 
       {/* Right form panel */}
       <div className="flex-1 flex items-center justify-center p-6">
-        <div className="w-full max-w-sm glass-card rounded-2xl p-6 space-y-6">
+        <div className="w-full max-w-sm space-y-6">
           <div>
-            <h1 className="font-heading text-xl font-bold text-primary">Accedi a NoloTrack</h1>
-            <p className="text-sm text-on-surface-variant mt-1">Inserisci le tue credenziali per continuare.</p>
+            <h1 className="font-heading text-3xl font-black text-primary leading-none">NoloTrack</h1>
+            <p className="text-xs text-on-surface-variant uppercase tracking-widest mt-2">
+              Gestione flotta &amp; servizio NCC
+            </p>
           </div>
-          <h1 className="font-heading text-3xl font-black text-primary leading-none">NoloTrack</h1>
-          <p className="text-xs text-on-surface-variant uppercase tracking-widest mt-2">
-            Gestione flotta &amp; servizio NCC
-          </p>
-        </div>
 
-        {/* Form card */}
-        <div className="glass-card rounded-2xl p-6">
-          <form onSubmit={accedi} className="space-y-4">
-            <div className="space-y-1">
-              <label className="text-xs font-medium text-on-surface-variant uppercase tracking-wider">Email</label>
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                autoComplete="email"
-                placeholder="nome@email.com"
-                className={inputClass}
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="text-xs font-medium text-on-surface-variant uppercase tracking-wider">Password</label>
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                autoComplete="current-password"
-                placeholder="••••••••"
-                className={inputClass}
-              />
-            </div>
+          {/* Form card */}
+          <div className="glass-card rounded-2xl p-6">
+            <form onSubmit={accedi} className="space-y-4">
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-on-surface-variant uppercase tracking-wider">Email</label>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                  autoComplete="email"
+                  placeholder="nome@email.com"
+                  className={inputClass}
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-on-surface-variant uppercase tracking-wider">Password</label>
+                <input
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  autoComplete="current-password"
+                  placeholder="••••••••"
+                  className={inputClass}
+                />
+              </div>
 
-            {errore && (
-              <p className="flex items-center gap-1.5 text-sm text-destructive">
-                <Warning size={14} weight="fill" /> {errore}
-              </p>
-            )}
+              {errore && (
+                <p className="flex items-center gap-1.5 text-sm text-destructive">
+                  <Warning size={14} weight="fill" /> {errore}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={caricamento}
+                className="w-full bg-primary text-primary-foreground text-sm font-medium py-2.5 rounded-lg shadow-lg shadow-primary/20 transition-colors hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {caricamento ? "Accesso in corso…" : (
+                  <>Accedi <ArrowRight size={15} weight="bold" /></>
+                )}
+              </button>
+            </form>
+
+            <div className="relative my-5">
+              <div className="absolute inset-0 flex items-center">
+                <span className="w-full border-t border-border-subtle" />
+              </div>
+              <div className="relative flex justify-center">
+                <span className="bg-surface-container px-3 text-xs text-on-surface-variant">oppure</span>
+              </div>
+            </div>
 
             <button
-              type="submit"
-              disabled={caricamento}
-              className="w-full bg-primary text-primary-foreground text-sm font-medium py-2.5 rounded-lg shadow-lg shadow-primary/20 transition-colors hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
+              onClick={accediConGoogle}
+              className="w-full flex items-center justify-center gap-3 bg-surface-container-low border border-border-subtle text-sm text-foreground font-medium py-2.5 rounded-lg transition-colors hover:bg-muted"
             >
-              {caricamento ? "Accesso in corso…" : (
-                <>Accedi <ArrowRight size={15} weight="bold" /></>
-              )}
+              <GoogleIcon />
+              Accedi con Google
             </button>
-          </form>
-
-          <div className="relative my-5">
-            <div className="absolute inset-0 flex items-center">
-              <span className="w-full border-t border-border-subtle" />
-            </div>
-            <div className="relative flex justify-center">
-              <span className="bg-surface-container px-3 text-xs text-on-surface-variant">oppure</span>
-            </div>
           </div>
 
-          <button
-            onClick={accediConGoogle}
-            className="w-full flex items-center justify-center gap-3 bg-surface-container-low border border-border-subtle text-sm text-foreground font-medium py-2.5 rounded-lg transition-colors hover:bg-muted"
-          >
-            <GoogleIcon />
-            Accedi con Google
-          </button>
+          <p className="text-center text-xs text-on-surface-variant/60">
+            © {new Date().getFullYear()} NoloTrack
+          </p>
         </div>
-
-        <p className="text-center text-xs text-on-surface-variant/60 mt-6">
-          © {new Date().getFullYear()} NoloTrack
-        </p>
       </div>
     </div>
   );
