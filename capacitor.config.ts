@@ -1,4 +1,12 @@
 import type { CapacitorConfig } from "@capacitor/cli";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { MARCATORE_FCM } from "./lib/native/push-config";
+
+// Push nativi Android: senza google-services.json, PushNotifications.register()
+// fa chiudere l'app ("Default FirebaseApp is not initialized"). Se il file c'è,
+// lo segnaliamo alla parte web nello user agent (vedi lib/native/push.ts).
+const fcmConfigurato = existsSync(join(process.cwd(), "android", "app", "google-services.json"));
 
 // NoloTrack ha pagine server-rendered, API routes e Supabase server components:
 // NON è un sito statico, quindi non usiamo `next export`. Il guscio nativo
@@ -16,6 +24,7 @@ const serverUrl =
   "https://www.nolotrack.it";
 
 const config: CapacitorConfig = {
+  android: fcmConfigurato ? { appendUserAgent: MARCATORE_FCM } : {},
   appId: "com.nolotrack.app",
   appName: "NoloTrack",
   webDir: "public",

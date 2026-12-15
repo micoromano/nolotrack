@@ -75,6 +75,7 @@ Google Play "webview spam").
 1. **DB**: eseguire `supabase/migrations/20261202_push_nativi.sql` (tabella `push_tokens_nativi`, RLS per autista).
 2. **Android (FCM)**:
    - Firebase Console → nuovo progetto → aggiungi app Android `com.nolotrack.app` → scarica `google-services.json` in `android/app/` (NON committarlo se il repo diventa pubblico).
+   - **Senza `google-services.json` l'APK non registra le push**: `PushNotifications.register()` farebbe chiudere l'app ("FirebaseApp is not initialized"). `capacitor.config.ts` aggiunge `NoloTrackFCM` allo user agent solo se il file c'è al momento di `npx cap sync`, e `lib/native/push.ts` registra le push su Android solo con quel marcatore. Dopo aver aggiunto il file: `npx cap sync android` e nuovo APK.
    - Impostazioni progetto → Account di servizio → "Genera nuova chiave privata" → dal JSON copia in Vercel:
      `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, `FCM_PRIVATE_KEY` (con i `\n` così come sono).
 3. **iOS (APNs)**:

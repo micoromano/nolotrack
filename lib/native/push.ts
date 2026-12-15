@@ -1,5 +1,6 @@
 import { PushNotifications, type Token } from "@capacitor/push-notifications";
 import { isNativo, piattaforma } from "./platform";
+import { pushNativiDisponibili } from "./push-config";
 
 /**
  * Registra il device per le notifiche push NATIVE (FCM su Android, APNs su iOS)
@@ -13,6 +14,11 @@ import { isNativo, piattaforma } from "./platform";
  */
 export async function registraPushNativi(onApri: (url: string) => void): Promise<() => void> {
   if (!isNativo()) return () => {};
+  // APK Android senza Firebase: register() farebbe chiudere l'app
+  if (!pushNativiDisponibili(piattaforma(), navigator.userAgent)) {
+    console.warn("Push nativi non configurati in questa build (manca google-services.json)");
+    return () => {};
+  }
 
   const handles = await Promise.all([
     PushNotifications.addListener("registration", async (token: Token) => {
