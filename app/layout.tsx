@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Sans, Inter, JetBrains_Mono, DM_Serif_Display } from "next/font/google";
 import { ThemeProvider } from "@/components/theme-provider";
+import NativeAuthReturn from "@/components/native-auth-return";
 import "./globals.css";
 
 const ibmSans = IBM_Plex_Sans({
@@ -43,6 +44,7 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col">
         <ThemeProvider>{children}</ThemeProvider>
+        <NativeAuthReturn />
       </body>
     </html>
   );
