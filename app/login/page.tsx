@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 import { Car, EnvelopeSimple, Lock, ArrowRight, Warning } from "@phosphor-icons/react";
+import { isNativo } from "@/lib/native/platform";
+import { accediConGoogleNativo } from "@/lib/native/oauth";
 
 const inputClass =
   "w-full bg-surface-container-lowest border border-border-subtle text-sm text-foreground placeholder:text-on-surface-variant/50 pl-10 pr-3 py-2.5 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all";
@@ -15,6 +17,12 @@ export default function LoginPage() {
   const [caricamento, setCaricamento] = useState(false);
   const router = useRouter();
   const supabase = createClient();
+
+  // Errore dal ritorno del login Google nell'app (components/native-bridge.tsx)
+  useEffect(() => {
+    const msg = new URLSearchParams(window.location.search).get("errore");
+    if (msg) setErrore(msg.slice(0, 200));
+  }, []);
 
   async function accedi(e: React.FormEvent) {
     e.preventDefault();
@@ -31,6 +39,13 @@ export default function LoginPage() {
   }
 
   async function accediConGoogle() {
+    setErrore("");
+    if (isNativo()) {
+      // App: Google non accetta l'OAuth nella WebView → browser di sistema + ritorno via deep link
+      const err = await accediConGoogleNativo(supabase);
+      if (err) setErrore(err);
+      return;
+    }
     await supabase.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: `${location.origin}/auth/callback` },

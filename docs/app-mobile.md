@@ -33,7 +33,7 @@ Alternative scartate:
 ## Cosa è stato scaffoldato
 
 - `capacitor.config.ts` — `appId: com.nolotrack.app`, `appName: NoloTrack`,
-  `server.url` letto da `NEXT_PUBLIC_APP_URL` (fallback a un placeholder se la
+  `server.url` letto da `NEXT_PUBLIC_APP_URL` (fallback a `https://www.nolotrack.it` se la
   env var non è impostata in fase di build), `server.androidScheme: "https"`.
 - `android/` — progetto Android nativo completo (Gradle, `MainActivity.java`,
   risorse, `applicationId com.nolotrack.app`). Generato con
@@ -90,9 +90,9 @@ Prerequisiti: Node.js, Android Studio (per Android) o Xcode (per iOS, solo
 macOS).
 
 ```bash
-# 1. Imposta l'URL pubblico del deploy (stesso valore di NEXT_PUBLIC_APP_URL
-#    documentato in CLAUDE.md)
-export NEXT_PUBLIC_APP_URL=https://il-tuo-dominio.vercel.app
+# 1. (Facoltativo) URL del deploy da aprire. Senza, l'app usa la produzione
+#    https://www.nolotrack.it. Evita *.vercel.app: è dietro il login Vercel.
+export NEXT_PUBLIC_APP_URL=https://www.nolotrack.it
 
 # 2. Sincronizza la configurazione Capacitor con i progetti nativi
 npm run cap:sync

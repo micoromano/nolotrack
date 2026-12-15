@@ -51,6 +51,17 @@
 	<string>NoloTrack accede alla galleria per allegare foto di scontrini e documenti già scattate.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>NoloTrack salva nella galleria le foto scattate durante il servizio.</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.nolotrack.app</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.nolotrack.app</string>
+			</array>
+		</dict>
+	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
 </dict>

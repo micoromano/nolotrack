@@ -10,9 +10,10 @@ import type { CapacitorConfig } from "@capacitor/cli";
 // Qui viene riletta per puntare il guscio nativo allo stesso deploy.
 const serverUrl =
   process.env.NEXT_PUBLIC_APP_URL ||
-  // Placeholder: sostituire con l'URL reale del deploy Vercel prima di
-  // buildare l'app (o impostare NEXT_PUBLIC_APP_URL nell'ambiente di build).
-  "https://nolotrack.example.com";
+  // Dominio di produzione. Non usare *.vercel.app: è protetto dal login
+  // Vercel (SSO) e il WebView mostrerebbe quella pagina. nolotrack.it
+  // reindirizza a www, quindi puntiamo direttamente lì.
+  "https://www.nolotrack.it";
 
 const config: CapacitorConfig = {
   appId: "com.nolotrack.app",

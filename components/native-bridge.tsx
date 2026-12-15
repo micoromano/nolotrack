@@ -9,6 +9,8 @@ import { SplashScreen } from "@capacitor/splash-screen";
 import { WifiSlash } from "@phosphor-icons/react";
 import { isNativo, piattaforma } from "@/lib/native/platform";
 import { registraPushNativi } from "@/lib/native/push";
+import { completaLoginNativo } from "@/lib/native/oauth";
+import { createClient } from "@/lib/supabase/client";
 
 /**
  * Integrazione con il guscio nativo Capacitor. Non fa nulla nel browser.
@@ -16,6 +18,7 @@ import { registraPushNativi } from "@/lib/native/push";
  * - tasto "indietro" Android: naviga indietro, esce solo dalla home
  * - push nativi (FCM/APNs) con apertura della pagina dalla notifica
  * - banner quando il dispositivo va offline
+ * - ritorno dal login Google (deep link com.nolotrack.app://auth/callback)
  */
 export default function NativeBridge() {
   const router = useRouter();
@@ -40,6 +43,13 @@ export default function NativeBridge() {
     Network.addListener("networkStatusChange", (s) => setOffline(!s.connected)).then((h) =>
       pulizie.push(() => h.remove())
     );
+
+    App.addListener("appUrlOpen", async ({ url }) => {
+      const destinazione = await completaLoginNativo(createClient(), url);
+      if (!destinazione) return;
+      router.replace(destinazione);
+      router.refresh();
+    }).then((h) => pulizie.push(() => h.remove()));
 
     registraPushNativi((url) => router.push(url)).then((stop) => pulizie.push(stop));
 
