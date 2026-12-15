@@ -67,7 +67,7 @@ Lato web/Supabase (una volta):
 1. Eseguire `supabase/migrations/20261202_push_nativi.sql` e, per FDSE e foto,
    `20261202_fdse.sql`, `20261208_fdse_servizio.sql`, `20261208_allegati.sql`.
 2. Deploy della web app con le route `/api/mobile/*`.
-3. Variabili `EXPO_PUBLIC_*` anche su EAS: `npx eas-cli@latest env:create` (oppure in `eas.json`), perché `.env` non viene caricato nelle build cloud.
+3. Variabili `EXPO_PUBLIC_*` per le build cloud (dove `.env` non viene caricato): sono già nel profilo `base` di `eas.json` (produzione: `www.nolotrack.it` e il progetto Supabase; la chiave anon è pubblica). Per un altro ambiente: profilo dedicato o `npx eas-cli@latest env:create`.
 
 ## Sviluppo
 

@@ -4,17 +4,29 @@
     "appVersionSource": "remote"
   },
   "build": {
+    "base": {
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://www.nolotrack.it",
+        "EXPO_PUBLIC_SUPABASE_URL": "https://wbpefwubcrzxsbsvltkq.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndicGVmd3ViY3J6eHNic3ZsdGtxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgxOTM2NjgsImV4cCI6MjA5Mzc2OTY2OH0.4GQZFM-S5rxcDgi1rEyG4x7Vq-d1cdKoaLzluZIdSzw"
+      }
+    },
     "development": {
+      "extends": "base",
       "developmentClient": true,
       "distribution": "internal",
       "channel": "development"
     },
     "preview": {
+      "extends": "base",
       "distribution": "internal",
       "channel": "preview",
-      "android": { "buildType": "apk" }
+      "android": {
+        "buildType": "apk"
+      }
     },
     "production": {
+      "extends": "base",
       "channel": "production",
       "autoIncrement": true
     }
