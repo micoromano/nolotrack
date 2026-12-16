@@ -1,8 +1,11 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { statoMfa } from "@/lib/auth-admin";
+import { creaFetchConRiprova, erroreServizioAuth } from "@/lib/salute-supabase";
 
-const PUBLIC_PATHS = new Set(["/", "/privacy", "/termini", "/eliminazione-account"]);
+const PUBLIC_PATHS = new Set(["/", "/privacy", "/termini", "/eliminazione-account", "/non-disponibile"]);
+
+const fetchSupabase = creaFetchConRiprova();
 
 export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
@@ -18,6 +21,7 @@ export async function proxy(request: NextRequest) {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
+      global: { fetch: fetchSupabase },
       cookies: {
         getAll() {
           return request.cookies.getAll();
@@ -35,7 +39,15 @@ export async function proxy(request: NextRequest) {
     }
   );
 
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user }, error } = await supabase.auth.getUser();
+
+  // Supabase non risponde (es. 526 durante il risveglio dall'ibernazione): non è un logout,
+  // quindi niente redirect al login ma la pagina di cortesia, che avvisa e permette di riprovare.
+  if (error && erroreServizioAuth(error)) {
+    const url = new URL("/non-disponibile", request.url);
+    url.searchParams.set("next", pathname + request.nextUrl.search);
+    return NextResponse.redirect(url);
+  }
 
   const isAuthPage = pathname.startsWith("/login");
 
