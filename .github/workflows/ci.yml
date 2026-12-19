@@ -37,7 +37,7 @@ jobs:
         run: npm run lint
 
       - name: Controllo dei tipi
-        run: npx tsc --noEmit -p .
+        run: npx next typegen && npx tsc --noEmit -p .
 
       - name: Test unitari
         run: npm test
