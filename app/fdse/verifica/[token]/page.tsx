@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { adminClient, caricaFogliCompleti, fogliDaEsibirePer, hashToken, tokenFormatoValido } from "@/lib/fdse-server";
 import { formatDataOra, scaduto } from "@/lib/fdse";
+import { SealCheck } from "@phosphor-icons/react/dist/ssr";
 import SchedaFoglio from "@/components/fdse/scheda-foglio";
 
 /**
@@ -21,7 +22,7 @@ function Messaggio({ titolo, testo }: { titolo: string; testo: string }) {
   return (
     <main className="min-h-screen flex items-center justify-center p-6 bg-background">
       <div className="glass-card rounded-2xl p-8 max-w-md text-center space-y-2">
-        <h1 className="font-heading text-xl font-bold text-primary">{titolo}</h1>
+        <h1 className="text-xl font-bold tracking-tight">{titolo}</h1>
         <p className="text-sm text-on-surface-variant">{testo}</p>
       </div>
     </main>
@@ -71,10 +72,13 @@ export default async function VerificaPage({ params }: { params: Promise<{ token
   return (
     <main className="min-h-screen bg-background px-4 py-8">
       <div className="max-w-2xl mx-auto space-y-6">
-        <header className="space-y-1">
-          <p className="text-[11px] uppercase tracking-widest text-on-surface-variant">Foglio di servizio elettronico NCC</p>
-          <h1 className="font-heading text-2xl font-bold text-primary">Verifica organi di controllo</h1>
-          <p className="text-xs text-on-surface-variant">
+        <header className="glass-card space-y-3 rounded-xl p-5 sm:p-7">
+          <p className="inline-flex items-center gap-2 rounded-full bg-success-emerald/15 px-3 py-1 text-xs font-semibold text-success-emerald">
+            <SealCheck aria-hidden size={16} />
+            Codice di esibizione valido
+          </p>
+          <h1 className="text-2xl font-bold tracking-tight">Verifica organi di controllo</h1>
+          <p className="text-sm leading-relaxed text-on-surface-variant">
             Fogli dei servizi svolti dall&apos;ultima partenza dalla rimessa · consultato il {formatDataOra(new Date().toISOString())} ·
             link valido fino alle {formatDataOra(esibizione.scade_at)}
           </p>

@@ -3,16 +3,20 @@
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Warning } from "@phosphor-icons/react";
+import Image from "next/image";
+import romaSera from "../images/roma-sera.webp";
+import Link from "next/link";
+import { Eye, EyeSlash, Warning } from "@phosphor-icons/react";
 import { isNativo } from "@/lib/native/platform";
 import { accediConGoogleNativo } from "@/lib/native/oauth";
 
 const inputClass =
-  "w-full bg-surface-container-lowest border border-border-subtle text-sm text-foreground placeholder:text-on-surface-variant/50 pl-10 pr-3 py-2.5 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all";
+  "min-h-12 w-full rounded-lg border border-border bg-background px-3 text-base text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [mostraPassword, setMostraPassword] = useState(false);
   const [errore, setErrore] = useState("");
   const [caricamento, setCaricamento] = useState(false);
   const router = useRouter();
@@ -53,115 +57,90 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background flex">
-      {/* Left brand panel */}
-      <div className="hidden lg:flex w-80 bg-sidebar border-r border-border flex-col justify-between p-8 shrink-0">
-        <div>
-          <span className="font-heading italic text-primary text-2xl">NoloTrack</span>
-          <p className="text-muted-foreground text-xs mt-1 uppercase tracking-widest">Gestione NCC</p>
-        </div>
-        <div className="space-y-4">
-          <FeatureRow icon="🗓️" text="Registra turni e corse" />
-          <FeatureRow icon="💶" text="Tieni traccia degli incassi" />
-          <FeatureRow icon="📄" text="Genera report PDF mensili" />
-        </div>
-        <p className="text-xs text-muted-foreground">© {new Date().getFullYear()} NoloTrack</p>
+    <main className="grid min-h-dvh bg-background lg:grid-cols-[47fr_53fr]">
+      <div className="relative hidden min-h-dvh flex-col justify-between overflow-hidden bg-sidebar p-10 lg:flex">
+        <Image
+          src={romaSera}
+          alt=""
+          fill
+          sizes="(min-width: 1024px) 47vw, 0px"
+          className="object-cover"
+        />
+        <div className="absolute inset-0 bg-linear-to-b from-black/50 via-transparent to-black/65" />
+        <Link href="/" className="relative self-start rounded-sm text-3xl font-extrabold tracking-tight text-[#a9baff]">
+          NoloTrack
+        </Link>
+        <p className="relative text-lg font-medium text-white">Gestione flotta e servizio NCC</p>
       </div>
 
-      {/* Right form panel */}
-      <div className="flex-1 flex items-center justify-center p-6">
-        <div className="w-full max-w-sm space-y-6">
-          <div>
-            <h1 className="font-heading text-3xl font-black text-primary leading-none">NoloTrack</h1>
-            <p className="text-xs text-on-surface-variant uppercase tracking-widest mt-2">
-              Gestione flotta &amp; servizio NCC
-            </p>
-          </div>
-
-          {/* Form card */}
-          <div className="glass-card rounded-2xl p-6">
-            <form onSubmit={accedi} className="space-y-4">
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-on-surface-variant uppercase tracking-wider">Email</label>
+      <div className="flex items-center justify-center px-6 py-12 sm:px-10">
+        <div className="w-full max-w-md">
+          <h1 className="mb-8 text-3xl font-bold tracking-tight sm:text-4xl">Accedi a NoloTrack</h1>
+          <form onSubmit={accedi} className="space-y-5">
+            <div className="space-y-2">
+              <label htmlFor="login-email" className="text-sm font-semibold">Email</label>
+              <input
+                id="login-email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                autoComplete="email"
+                className={inputClass}
+              />
+            </div>
+            <div className="space-y-2">
+              <label htmlFor="login-password" className="text-sm font-semibold">Password</label>
+              <div className="relative">
                 <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  autoComplete="email"
-                  placeholder="nome@email.com"
-                  className={inputClass}
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-on-surface-variant uppercase tracking-wider">Password</label>
-                <input
-                  type="password"
+                  id="login-password"
+                  type={mostraPassword ? "text" : "password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
                   autoComplete="current-password"
-                  placeholder="••••••••"
-                  className={inputClass}
+                  className={`${inputClass} pr-12`}
                 />
-              </div>
-
-              {errore && (
-                <p className="flex items-center gap-1.5 text-sm text-destructive">
-                  <Warning size={14} weight="fill" /> {errore}
-                </p>
-              )}
-
-              <button
-                type="submit"
-                disabled={caricamento}
-                className="w-full bg-primary text-primary-foreground text-sm font-medium py-2.5 rounded-lg shadow-lg shadow-primary/20 transition-colors hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {caricamento ? "Accesso in corso…" : (
-                  <>Accedi <ArrowRight size={15} weight="bold" /></>
-                )}
-              </button>
-            </form>
-
-            <div className="relative my-5">
-              <div className="absolute inset-0 flex items-center">
-                <span className="w-full border-t border-border-subtle" />
-              </div>
-              <div className="relative flex justify-center">
-                <span className="bg-surface-container px-3 text-xs text-on-surface-variant">oppure</span>
+                <button
+                  type="button"
+                  aria-label={mostraPassword ? "Nascondi password" : "Mostra password"}
+                  onClick={() => setMostraPassword(!mostraPassword)}
+                  className="absolute inset-y-0 right-0 grid w-12 place-items-center rounded-r-lg text-on-surface-variant hover:text-foreground"
+                >
+                  {mostraPassword ? <EyeSlash size={19} aria-hidden /> : <Eye size={19} aria-hidden />}
+                </button>
               </div>
             </div>
-
-            <button
-              onClick={accediConGoogle}
-              className="w-full flex items-center justify-center gap-3 bg-surface-container-low border border-border-subtle text-sm text-foreground font-medium py-2.5 rounded-lg transition-colors hover:bg-muted"
-            >
-              <GoogleIcon />
-              Accedi con Google
+            {errore && (
+              <p role="alert" className="flex items-center gap-2 text-sm text-destructive">
+                <Warning size={16} weight="fill" aria-hidden /> {errore}
+              </p>
+            )}
+            <button type="submit" disabled={caricamento} className="min-h-12 w-full rounded-lg bg-primary px-4 font-semibold text-primary-foreground transition-colors hover:bg-primary/85 disabled:opacity-50">
+              {caricamento ? "Accesso in corso…" : "Accedi"}
             </button>
+          </form>
+          <div className="my-6 flex items-center gap-4 text-sm text-on-surface-variant">
+            <span className="h-px flex-1 bg-border" aria-hidden />
+            oppure
+            <span className="h-px flex-1 bg-border" aria-hidden />
           </div>
-
-          <p className="text-center text-xs text-on-surface-variant/60">
-            © {new Date().getFullYear()} NoloTrack
-          </p>
+          <button type="button" onClick={accediConGoogle} className="flex min-h-12 w-full items-center justify-center gap-3 rounded-lg border border-border px-4 font-semibold transition-colors hover:bg-muted">
+            <GoogleIcon />
+            Accedi con Google
+          </button>
+          <Link href="/" className="mx-auto mt-7 block w-fit rounded-sm text-sm font-medium text-primary underline underline-offset-4">
+            Torna al sito
+          </Link>
         </div>
       </div>
-    </div>
-  );
-}
-
-function FeatureRow({ icon, text }: { icon: string; text: string }) {
-  return (
-    <div className="flex items-center gap-3 text-sm text-on-surface-variant">
-      <span className="text-lg leading-none">{icon}</span>
-      <span>{text}</span>
-    </div>
+    </main>
   );
 }
 
 function GoogleIcon() {
   return (
-    <svg width="16" height="16" viewBox="0 0 24 24">
+    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24">
       <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
       <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
       <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>

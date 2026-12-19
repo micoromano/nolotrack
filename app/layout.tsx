@@ -1,31 +1,24 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Sans, Inter, JetBrains_Mono, DM_Serif_Display } from "next/font/google";
+import localFont from "next/font/local";
 import { ThemeProvider } from "@/components/theme-provider";
 import NativeAuthReturn from "@/components/native-auth-return";
 import "./globals.css";
 
-const ibmSans = IBM_Plex_Sans({
-  variable: "--font-ibm-sans",
-  weight: ["300", "400", "500", "600"],
-  subsets: ["latin"],
-});
-
-const inter = Inter({
+const inter = localFont({
+  src: "./fonts/inter-latin.woff2",
   variable: "--font-inter",
-  weight: ["300", "400", "500", "600"],
-  subsets: ["latin"],
+  weight: "100 900",
+  display: "swap",
+  fallback: ["Arial", "sans-serif"],
 });
 
-const jetbrainsMono = JetBrains_Mono({
-  variable: "--font-jetbrains-mono",
-  weight: ["400", "500"],
-  subsets: ["latin"],
-});
-
-const dmSerifDisplay = DM_Serif_Display({
+const dmSerifDisplay = localFont({
+  src: "./fonts/dm-serif-display-latin.woff2",
   variable: "--font-dm-serif",
-  weight: ["400"],
-  subsets: ["latin"],
+  weight: "400",
+  display: "swap",
+  preload: false,
+  fallback: ["Georgia", "serif"],
 });
 
 export const metadata: Metadata = {
@@ -39,7 +32,7 @@ export default function RootLayout({
   return (
     <html
       lang="it"
-      className={`${ibmSans.variable} ${inter.variable} ${jetbrainsMono.variable} ${dmSerifDisplay.variable} h-full antialiased`}
+      className={`${inter.variable} ${dmSerifDisplay.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col">

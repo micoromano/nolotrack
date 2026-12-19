@@ -35,13 +35,13 @@ export default function Servizi() {
       {errori > 0 && <Banner testo={`${errori} modifiche rifiutate dal server — vedi Impostazioni`} colore={colori.rosso} />}
 
       <View style={stili.giorno}>
-        <Pressable hitSlop={12} onPress={() => setData(spostaGiorni(data, -1))}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Giorno precedente" hitSlop={12} onPress={() => setData(spostaGiorni(data, -1))}>
           <Text style={stili.freccia}>‹</Text>
         </Pressable>
-        <Pressable onPress={() => setData(isoDataLocale())}>
+        <Pressable accessibilityRole="button" accessibilityHint="Torna alla data di oggi" onPress={() => setData(isoDataLocale())}>
           <Text style={ui.titolo}>{etichettaGiorno(data)}</Text>
         </Pressable>
-        <Pressable hitSlop={12} onPress={() => setData(spostaGiorni(data, 1))}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Giorno successivo" hitSlop={12} onPress={() => setData(spostaGiorni(data, 1))}>
           <Text style={stili.freccia}>›</Text>
         </Pressable>
       </View>
@@ -57,7 +57,7 @@ export default function Servizi() {
       <FlatList
         data={corse}
         keyExtractor={(c) => c.id}
-        contentContainerStyle={{ padding: spazi.l, gap: spazi.m, paddingBottom: 120 }}
+        contentContainerStyle={{ padding: spazi.l, gap: spazi.s, paddingBottom: 120 }}
         refreshControl={<RefreshControl refreshing={aggiornamento} onRefresh={ricarica} tintColor={colori.testo} />}
         ListEmptyComponent={
           !aggiornamento ? <Text style={[ui.secondario, { textAlign: "center", marginTop: 40 }]}>Nessun servizio</Text> : undefined
@@ -71,7 +71,7 @@ export default function Servizi() {
         style={({ pressed }) => [stili.fab, { opacity: pressed ? 0.85 : 1 }]}
         onPress={() => router.push({ pathname: "/nuova-corsa", params: { data } })}
       >
-        <Text style={stili.fabTesto}>+</Text>
+        <Text style={stili.fabTesto}>+ Nuova corsa</Text>
       </Pressable>
     </View>
   );
@@ -82,23 +82,16 @@ function RigaCorsa({ corsa }: { corsa: Corsa }) {
   return (
     <Pressable onPress={() => router.push({ pathname: "/corsa/[id]", params: { id: corsa.id, data: corsa.data } })}>
       {({ pressed }) => (
-        <Card style={{ gap: spazi.s, opacity: pressed ? 0.85 : stato === "completato" ? 0.7 : 1 }}>
+        <Card style={{ gap: spazi.s, opacity: pressed ? 0.85 : 1 }}>
           <View style={stili.rigaTop}>
             <Text style={stili.ora}>{hhmm(corsa.ora_partenza)}</Text>
+            {corsa.importo > 0 && <Text style={stili.importo}>{euro(corsa.importo)}</Text>}
+          </View>
+          <Text style={ui.testo}>{corsa.origine} → {corsa.destinazione}</Text>
+          <View style={stili.rigaTop}>
+            {corsa.cliente_nome && <Text style={[ui.secondario, { flexShrink: 1 }]}>{corsa.cliente_nome}</Text>}
             <Badge testo={LABEL_STATO[stato]} colore={COLORE_STATO[stato]} />
           </View>
-          <Text style={ui.testo} numberOfLines={1}>
-            {corsa.origine}
-          </Text>
-          <Text style={ui.secondario} numberOfLines={1}>
-            → {corsa.destinazione}
-          </Text>
-          {(corsa.cliente_nome || corsa.importo > 0) && (
-            <View style={stili.rigaTop}>
-              <Text style={ui.secondario}>{corsa.cliente_nome ?? ""}</Text>
-              <Text style={ui.secondario}>{corsa.importo > 0 ? euro(corsa.importo) : ""}</Text>
-            </View>
-          )}
         </Card>
       )}
     </Pressable>
@@ -115,15 +108,16 @@ const stili = StyleSheet.create({
   },
   freccia: { color: colori.primarioChiaro, fontSize: 34, paddingHorizontal: spazi.m },
   riepilogo: { flexDirection: "row", justifyContent: "space-between", paddingHorizontal: spazi.l, paddingTop: spazi.s },
-  rigaTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  ora: { color: colori.testo, fontSize: 20, fontWeight: "700", fontVariant: ["tabular-nums"] },
+  rigaTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spazi.s },
+  importo: { color: colori.testo, fontSize: 15, fontWeight: "700", fontVariant: ["tabular-nums"] },
+  ora: { color: colori.primario, fontSize: 17, fontWeight: "700", fontVariant: ["tabular-nums"] },
   fab: {
     position: "absolute",
     right: spazi.xl,
     bottom: spazi.xl + 16,
-    width: 60,
-    height: 60,
-    borderRadius: 30,
+    minHeight: 50,
+    paddingHorizontal: spazi.l,
+    borderRadius: 12,
     backgroundColor: colori.primario,
     alignItems: "center",
     justifyContent: "center",
@@ -133,5 +127,5 @@ const stili = StyleSheet.create({
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 4 },
   },
-  fabTesto: { color: "#fff", fontSize: 32, lineHeight: 34, fontWeight: "400" },
+  fabTesto: { color: colori.testoSuPrimario, fontSize: 16, fontWeight: "700" },
 });

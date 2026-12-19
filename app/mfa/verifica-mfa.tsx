@@ -112,14 +112,14 @@ export default function VerificaMfa({
     : null;
 
   return (
-    <main className="min-h-screen bg-background flex items-center justify-center p-6">
-      <div className="w-full max-w-sm glass-card rounded-2xl p-6 space-y-5">
+    <main className="min-h-dvh bg-background flex items-center justify-center p-6">
+      <div className="w-full max-w-md glass-card rounded-xl p-6 sm:p-8 space-y-5">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-primary/15 text-primary">
             <ShieldCheck size={20} weight="fill" />
           </div>
           <div>
-            <h1 className="font-heading text-lg font-bold text-primary">Verifica in due passaggi</h1>
+            <h1 className="text-xl font-bold tracking-tight">Verifica in due passaggi</h1>
             <p className="text-xs text-on-surface-variant truncate">{email}</p>
           </div>
         </div>
@@ -150,7 +150,9 @@ export default function VerificaMfa({
 
         {!caricamento && factorId && (
           <form onSubmit={conferma} className="space-y-4">
+            <label htmlFor="mfa-codice" className="block text-sm font-semibold">Codice di verifica</label>
             <input
+              id="mfa-codice"
               value={codice}
               onChange={e => setCodice(e.target.value.replace(/\D/g, "").slice(0, 6))}
               inputMode="numeric"
@@ -164,7 +166,7 @@ export default function VerificaMfa({
             <button
               type="submit"
               disabled={invio || codice.length !== 6}
-              className="w-full bg-primary text-primary-foreground text-sm font-semibold py-2.5 rounded-lg shadow-lg shadow-primary/20 hover:opacity-90 disabled:opacity-50"
+              className="w-full bg-primary text-primary-foreground text-sm font-semibold min-h-12 rounded-lg hover:bg-primary/85 disabled:opacity-50"
             >
               {invio ? "Verifica…" : attivazione ? "Attiva e continua" : "Verifica e continua"}
             </button>
@@ -172,7 +174,7 @@ export default function VerificaMfa({
         )}
 
         {errore && (
-          <p className="flex items-start gap-1.5 text-sm text-destructive">
+          <p role="alert" className="flex items-start gap-1.5 text-sm text-destructive">
             <Warning size={14} weight="fill" className="mt-0.5 shrink-0" /> {errore}
           </p>
         )}

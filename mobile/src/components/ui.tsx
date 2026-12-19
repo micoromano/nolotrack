@@ -34,15 +34,20 @@ export function Bottone({
 }) {
   const sfondo =
     variante === "primario" ? colori.primario : variante === "pericolo" ? "rgba(248,113,113,0.15)" : colori.cardAlta;
-  const testo = variante === "pericolo" ? colori.rosso : colori.testo;
+  const testo = variante === "primario" ? colori.testoSuPrimario : variante === "pericolo" ? colori.rosso : colori.testo;
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ busy: !!caricamento, disabled: !!(disabilitato || caricamento) }}
       onPress={onPress}
       disabled={disabilitato || caricamento}
       style={({ pressed }) => [
         stili.bottone,
-        { backgroundColor: sfondo, opacity: disabilitato ? 0.5 : pressed ? 0.8 : 1 },
+        {
+          backgroundColor: sfondo,
+          borderColor: variante === "secondario" ? colori.bordo : "transparent",
+          opacity: disabilitato ? 0.5 : pressed ? 0.85 : 1,
+        },
         style,
       ]}
     >
@@ -63,7 +68,7 @@ export function Campo({ etichetta, ...props }: TextInputProps & { etichetta: str
   return (
     <View style={{ gap: spazi.xs }}>
       <Text style={stili.etichetta}>{etichetta}</Text>
-      <TextInput placeholderTextColor={colori.testoSecondario} style={stili.input} {...props} />
+      <TextInput accessibilityLabel={etichetta} placeholderTextColor={colori.testoSecondario} style={stili.input} {...props} />
     </View>
   );
 }
@@ -86,6 +91,7 @@ export const stili = StyleSheet.create({
   },
   bottone: {
     minHeight: 50,
+    borderWidth: 1,
     borderRadius: raggio.s,
     alignItems: "center",
     justifyContent: "center",
@@ -94,8 +100,9 @@ export const stili = StyleSheet.create({
   testoBottone: { fontSize: 16, fontWeight: "600" },
   badge: { paddingHorizontal: spazi.s, paddingVertical: 3, borderRadius: 999, alignSelf: "flex-start" },
   testoBadge: { fontSize: 12, fontWeight: "600" },
-  etichetta: { color: colori.testoSecondario, fontSize: 13 },
+  etichetta: { color: colori.testoSecondario, fontSize: 13, fontWeight: "600" },
   input: {
+    minHeight: 48,
     backgroundColor: colori.sfondo,
     borderColor: colori.bordo,
     borderWidth: 1,
@@ -107,6 +114,7 @@ export const stili = StyleSheet.create({
   },
   banner: { paddingVertical: 6, paddingHorizontal: spazi.l, alignItems: "center" },
   testoBanner: { color: "#000", fontSize: 13, fontWeight: "600" },
+  titoloSezione: { color: colori.testo, fontSize: 16, fontWeight: "700" },
   titolo: { color: colori.testo, fontSize: 22, fontWeight: "700" },
   testo: { color: colori.testo, fontSize: 15 },
   secondario: { color: colori.testoSecondario, fontSize: 13 },

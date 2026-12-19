@@ -16,13 +16,15 @@ export function AgendaNav({ anno, mese }: { anno: number; mese: number }) {
   return (
     <div className="flex items-center gap-1 bg-surface-container-low border border-border-subtle rounded-lg p-1">
       <button
+        aria-label="Mese precedente"
         onClick={() => naviga(-1)}
         className="p-1.5 rounded-lg hover:bg-muted/50 transition-colors text-on-surface-variant hover:text-foreground"
       >
         <CaretLeft size={14} weight="bold" />
       </button>
-      <span className="text-sm font-semibold capitalize w-36 text-center text-foreground">{label}</span>
+      <span className="text-sm font-semibold capitalize flex-1 text-center text-foreground">{label}</span>
       <button
+        aria-label="Mese successivo"
         onClick={() => naviga(1)}
         className="p-1.5 rounded-lg hover:bg-muted/50 transition-colors text-on-surface-variant hover:text-foreground"
       >
