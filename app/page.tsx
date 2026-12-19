@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import Image from "next/image";
+import transferRoma from "./images/transfer-roma.webp";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { siteConfig, telHref, waHref } from "@/lib/site-config";
 import {
-  Car, MapPin, Phone, EnvelopeSimple, WhatsappLogo, Airplane, Briefcase, Clock,
+  MapPin, Phone, EnvelopeSimple, WhatsappLogo, Airplane, Briefcase, Clock,
 } from "@phosphor-icons/react/dist/ssr";
 
 export const metadata: Metadata = {
@@ -49,43 +51,61 @@ export default function HomePage() {
       />
 
       <header className="border-b border-border-subtle">
-        <div className="max-w-5xl mx-auto px-6 py-5 flex items-center justify-between">
-          <span className="font-heading italic text-primary text-2xl">{siteConfig.nome}</span>
-          <Link href="/login" className={cn(buttonVariants({ size: "sm" }), "text-xs")}>
+        <div className="max-w-7xl mx-auto px-6 py-5 flex items-center justify-between">
+          <span className="text-2xl font-extrabold tracking-tight text-primary">{siteConfig.nome}</span>
+          <Link href="/login" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "h-10 px-4")}>
             Area riservata
           </Link>
         </div>
       </header>
 
       <main className="flex-1">
-        <section className="max-w-5xl mx-auto px-6 py-16 text-center">
-          <div className="w-14 h-14 rounded-xl bg-primary/15 text-primary flex items-center justify-center mx-auto mb-5">
-            <Car size={28} weight="fill" />
+        <section className="mx-auto grid max-w-7xl items-center gap-8 px-6 py-10 lg:grid-cols-[5fr_6fr] lg:gap-10 lg:py-14">
+          <div className="space-y-5 lg:space-y-7">
+            <h1 className="font-display text-[clamp(2.5rem,5.2vw,5rem)] leading-[0.98] tracking-tight">
+              Noleggio con conducente
+              <span className="mt-2 block text-[0.68em]">a {siteConfig.citta}</span>
+            </h1>
+            <p className="max-w-md text-base leading-relaxed text-on-surface-variant sm:text-lg">
+              Transfer aeroportuali, spostamenti business ed eventi. Corse organizzate su richiesta.
+            </p>
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+              <a href={`mailto:${siteConfig.email}`} className={cn(buttonVariants(), "min-h-12 gap-2 px-5 font-semibold")}>
+                <EnvelopeSimple aria-hidden size={18} />
+                Scrivici per prenotare
+              </a>
+              <a href="#servizi" className="rounded-sm text-sm font-semibold text-primary underline underline-offset-4">
+                Scopri i servizi
+              </a>
+            </div>
           </div>
-          <h1 className="font-heading text-3xl sm:text-4xl font-bold tracking-tight text-foreground">
-            Noleggio Con Conducente a {siteConfig.citta}
-          </h1>
-          <p className="mt-4 text-on-surface-variant max-w-2xl mx-auto">
-            {siteConfig.nome} è il servizio NCC di {siteConfig.titolare}: transfer aeroportuali,
-            spostamenti business ed eventi, sempre su prenotazione diretta.
-          </p>
+          <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-surface-container">
+            <Image
+              src={transferRoma}
+              alt="Berlina scura in una strada dell’EUR, a Roma"
+              fill
+              sizes="(min-width: 1280px) 650px, (min-width: 1024px) 55vw, 100vw"
+              className="object-cover"
+              fetchPriority="high"
+            />
+          </div>
         </section>
 
-        <section className="max-w-5xl mx-auto px-6 pb-16">
-          <div className="grid sm:grid-cols-3 gap-4">
+        <section id="servizi" aria-label="Servizi" className="mx-auto max-w-7xl scroll-mt-6 px-6 pb-10 lg:pb-14">
+          <div className="grid gap-3 sm:grid-cols-3">
             {servizi.map(({ icon: Icon, titolo, desc }) => (
-              <div key={titolo} className="glass-card rounded-2xl p-5 hover:border-primary/50 transition-all duration-300">
-                <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-primary/15 text-primary mb-3">
-                  <Icon size={18} weight="fill" />
+              <div key={titolo} className="glass-card flex items-start gap-4 rounded-xl p-5">
+                <Icon size={29} className="shrink-0 text-primary" aria-hidden />
+                <div>
+                  <h2 className="font-semibold">{titolo}</h2>
+                  <p className="mt-1 text-sm leading-relaxed text-on-surface-variant">{desc}</p>
                 </div>
-                <h2 className="font-heading text-sm font-semibold text-foreground">{titolo}</h2>
-                <p className="text-sm text-on-surface-variant mt-1">{desc}</p>
               </div>
             ))}
           </div>
         </section>
 
-        <section className="max-w-5xl mx-auto px-6 pb-16">
+        <section className="max-w-7xl mx-auto px-6 pb-16">
           <div className="glass-card rounded-2xl p-6 sm:p-8">
             <h2 className="font-heading text-lg font-bold text-foreground">Come prenotare</h2>
             <p className="text-sm text-on-surface-variant mt-1 max-w-2xl">
@@ -132,7 +152,7 @@ export default function HomePage() {
       </main>
 
       <footer className="border-t border-border-subtle">
-        <div className="max-w-5xl mx-auto px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-on-surface-variant">
+        <div className="max-w-7xl mx-auto px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-on-surface-variant">
           <span>© {new Date().getFullYear()} {siteConfig.nome} — {siteConfig.titolare}</span>
           <div className="flex gap-4">
             <Link href="/privacy" className="hover:text-foreground">Privacy</Link>

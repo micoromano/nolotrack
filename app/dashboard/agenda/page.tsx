@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { buttonVariants } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/server";
 import { AgendaNav, IcalButton, GoogleCalendarButton } from "./client";
 import { cn, isoDataLocale } from "@/lib/utils";
@@ -11,19 +13,8 @@ const pagamentoBadgeStyle: Record<string, string> = {
   noninc: "bg-purple-400/10 text-purple-400 border border-purple-400/20",
 };
 
-const pagamentoBorderStyle: Record<string, string> = {
-  cash: "border-amber-400 bg-amber-400/10",
-  carta: "border-blue-400 bg-blue-400/10",
-  uber: "border-slate-400 bg-slate-400/10",
-  noninc: "border-purple-400 bg-purple-400/10",
-};
-
 const pagamentoLabel: Record<string, string> = {
   cash: "Cash", carta: "Carta", uber: "Uber", noninc: "No Inc",
-};
-
-const pagamentoSwatch: Record<string, string> = {
-  cash: "bg-amber-400", carta: "bg-blue-400", uber: "bg-slate-400", noninc: "bg-purple-400",
 };
 
 function euro(n: number) {
@@ -33,13 +24,15 @@ function euro(n: number) {
 export default async function AgendaPage({
   searchParams,
 }: {
-  searchParams: Promise<{ anno?: string; mese?: string }>;
+  searchParams: Promise<{ anno?: string; mese?: string; giorno?: string }>;
 }) {
-  const { anno: annoStr, mese: meseStr } = await searchParams;
+  const { anno: annoStr, mese: meseStr, giorno: giornoStr } = await searchParams;
   const locale = await getServerLocale();
   const oggi = new Date();
-  const anno = annoStr ? parseInt(annoStr) : oggi.getFullYear();
-  const mese = meseStr ? parseInt(meseStr) : oggi.getMonth() + 1;
+  const annoParam = Number(annoStr);
+  const meseParam = Number(meseStr);
+  const anno = Number.isInteger(annoParam) && annoParam >= 1000 && annoParam <= 9999 ? annoParam : oggi.getFullYear();
+  const mese = Number.isInteger(meseParam) && meseParam >= 1 && meseParam <= 12 ? meseParam : oggi.getMonth() + 1;
 
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -75,111 +68,105 @@ export default async function AgendaPage({
     corsePerGiorno.get(c.data)!.push(c);
   }
 
-  // Genera tutti i giorni del mese
-  const giorni: Date[] = [];
-  for (let g = 1; g <= fineGiorno; g++) {
-    giorni.push(new Date(anno, mese - 1, g));
-  }
-
+  const giorni = Array.from({ length: fineGiorno }, (_, n) => new Date(anno, mese - 1, n + 1));
   const oggiStr = isoDataLocale(oggi);
-
-  // Metriche derivate dal mese caricato
-  const totServizi = corse.length;
-  const totIncasso = corse.reduce((s, c) => s + (c.tipo_pagamento !== "noninc" ? c.importo : 0), 0);
-  const giorniConServizi = corsePerGiorno.size;
-  const giorniLiberi = giorni.length - giorniConServizi;
+  const giornoParam = Number(giornoStr);
+  const giorno = Number.isInteger(giornoParam) && giornoParam >= 1 && giornoParam <= fineGiorno
+    ? giornoParam
+    : null;
+  const selezionato = giorno === null
+    ? giorni.find((g) => isoDataLocale(g) === oggiStr) ?? giorni.find((g) => corsePerGiorno.has(isoDataLocale(g))) ?? giorni[0]
+    : giorni[giorno - 1];
+  const corseSelezionate = corsePerGiorno.get(isoDataLocale(selezionato)) ?? [];
+  const offset = (giorni[0].getDay() + 6) % 7;
+  const etichettaData = new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long" });
+  const etichettaSettimana = new Intl.DateTimeFormat(locale, { weekday: "short" });
 
   return (
-    <div>
-      {/* Header */}
-      <header className="sticky top-0 z-30 bg-surface/80 backdrop-blur-xl border-b border-border-subtle h-16 flex items-center justify-between px-4 md:px-10">
-        <div className="flex items-center gap-4">
-          <h1 className="font-heading text-lg font-bold text-primary">Agenda</h1>
-          <AgendaNav anno={anno} mese={mese} />
-        </div>
+    <div className="mx-auto max-w-[1440px] space-y-6 px-4 py-7 md:px-8 md:py-10">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Agenda</h1>
         <div className="flex flex-wrap items-center gap-2">
-          <AgendaNav anno={anno} mese={mese} />
           <IcalButton anno={anno} mese={mese} />
           {!integrazioneConnessa && <GoogleCalendarButton />}
           {integrazioneConnessa && (
-            <span className="flex items-center gap-1.5 text-xs font-semibold text-success-emerald border border-success-emerald/30 bg-success-emerald/10 rounded-lg px-3 py-1.5">
-              <CalendarCheck size={13} weight="fill" />
+            <span className="flex items-center gap-1.5 rounded-lg border border-success-emerald/30 bg-success-emerald/10 px-3 py-1.5 text-xs font-semibold text-success-emerald">
+              <CalendarCheck size={14} aria-hidden />
               Google Calendar connesso
             </span>
           )}
+          <Link href="/dashboard/corse/nuova" className={cn(buttonVariants(), "min-h-10 px-3")}>Nuova corsa</Link>
         </div>
       </header>
 
-      <div className="px-4 md:px-10 py-8 space-y-2 max-w-2xl">
-        {giorni.map((giorno) => {
-          const dataStr = isoDataLocale(giorno);
-          const corseGiorno = corsePerGiorno.get(dataStr) ?? [];
-          const isOggi = dataStr === oggiStr;
-          const haServizi = corseGiorno.length > 0;
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(18rem,2fr)_minmax(0,3fr)]">
+        <section aria-label="Calendario mensile" className="glass-card rounded-xl p-3 sm:p-5">
+          <AgendaNav anno={anno} mese={mese} />
+          <div className="mt-4 grid grid-cols-7 gap-1 text-center">
+            {Array.from({ length: 7 }, (_, n) => (
+              <span key={n} className="pb-2 text-xs font-medium capitalize text-on-surface-variant">
+                {etichettaSettimana.format(new Date(2026, 5, n + 1))}
+              </span>
+            ))}
+            {Array.from({ length: offset }, (_, n) => <span key={`vuoto-${n}`} aria-hidden />)}
+            {giorni.map((data) => {
+              const iso = isoDataLocale(data);
+              const attivo = data === selezionato;
+              const numeroCorse = corsePerGiorno.get(iso)?.length ?? 0;
+              return (
+                <Link
+                  key={iso}
+                  href={`/dashboard/agenda?anno=${anno}&mese=${mese}&giorno=${data.getDate()}`}
+                  scroll={false}
+                  aria-current={attivo ? "date" : undefined}
+                  aria-label={`${etichettaData.format(data)}, ${numeroCorse} ${numeroCorse === 1 ? "servizio" : "servizi"}`}
+                  className={cn(
+                    "relative flex aspect-square min-h-9 items-center justify-center rounded-lg border border-transparent text-sm font-medium tabular-nums",
+                    attivo ? "bg-primary text-primary-foreground" : "hover:bg-muted",
+                    iso === oggiStr && !attivo && "border-primary/45 text-primary",
+                  )}
+                >
+                  {data.getDate()}
+                  {numeroCorse > 0 && <span className="absolute bottom-1 size-1 rounded-full bg-current" aria-hidden />}
+                </Link>
+              );
+            })}
+          </div>
+        </section>
 
-          if (!haServizi) {
-            return (
-              <div key={dataStr} className={cn(
-                "flex items-center gap-3 px-4 py-2 rounded-lg text-xs text-on-surface-variant/50",
-                isOggi && "bg-primary/5 text-primary font-medium"
-              )}>
-                <span className="w-20 shrink-0 capitalize">
-                  {giorno.toLocaleDateString(locale, { weekday: "short", day: "numeric" })}
-                </span>
-                {isOggi && <span className="text-xs text-primary">Oggi — nessun servizio</span>}
-              </div>
-            );
-          }
-
-          return (
-            <div key={dataStr} className={cn(
-              "glass-card rounded-2xl overflow-hidden",
-              isOggi && "border-primary/40"
-            )}>
-              {/* Header giorno */}
-              <div className={cn(
-                "flex items-center justify-between px-4 py-3 border-b border-border-subtle",
-                isOggi ? "bg-primary/10" : "bg-surface-container-low/50"
-              )}>
-                <div className="flex items-center gap-3">
-                  {giorno.toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long" })}
-                  {isOggi && <span className="ml-2 text-xs bg-primary text-primary-foreground px-1.5 py-0.5 rounded-lg">Oggi</span>}
-                </div>
-                <span className="text-xs text-on-surface-variant">{corseGiorno.length} serviz{corseGiorno.length === 1 ? "io" : "i"}</span>
-              </div>
-
-              {/* Servizi del giorno */}
-              <div className="divide-y divide-border-subtle">
-                {corseGiorno.map((c) => (
-                  <div key={c.id} className="px-4 py-3 flex items-start gap-4">
-                    <div className="font-mono text-sm text-on-surface-variant shrink-0 w-20">
+        <section aria-labelledby="agenda-giorno" className="glass-card overflow-hidden rounded-xl">
+          <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle px-4 py-4 sm:px-5">
+            <h2 id="agenda-giorno" className="font-semibold capitalize">{etichettaData.format(selezionato)}</h2>
+            <span className="text-xs text-on-surface-variant">{corseSelezionate.length} {corseSelezionate.length === 1 ? "servizio" : "servizi"}</span>
+          </header>
+          {corseSelezionate.length === 0 ? (
+            <p className="px-5 py-8 text-sm text-on-surface-variant">Nessun servizio previsto per questa data.</p>
+          ) : (
+            <ul className="divide-y divide-border-subtle">
+              {corseSelezionate.map((c) => (
+                <li key={c.id}>
+                  <Link href={`/dashboard/corse/${c.id}`} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 px-4 py-4 hover:bg-muted/60 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:px-5">
+                    <div className="text-sm font-semibold tabular-nums">
                       {c.ora_partenza.slice(0, 5)}
-                      {c.ora_fine && <><br /><span className="text-xs">→ {c.ora_fine.slice(0, 5)}</span></>}
+                      {c.ora_fine && <span className="block text-xs font-normal text-on-surface-variant">→ {c.ora_fine.slice(0, 5)}</span>}
                     </div>
-                    <div className="flex-1 min-w-0">
-                      {c.cliente_nome && (
-                        <p className="text-sm font-medium text-foreground">{c.cliente_nome}
-                          {c.n_pax && c.n_pax > 1 && <span className="ml-2 text-xs text-on-surface-variant">{c.n_pax} pax</span>}
-                        </p>
-                      )}
-                      <p className="text-xs text-on-surface-variant truncate">{c.origine} → {c.destinazione}</p>
-                      {c.tipo_servizio && <p className="text-xs text-on-surface-variant/60">{c.tipo_servizio}</p>}
+                    <div className="min-w-0">
+                      <p className="break-words text-sm font-medium">{c.origine} → {c.destinazione}</p>
+                      <p className="mt-1 break-words text-xs text-on-surface-variant">
+                        {[c.cliente_nome, c.n_pax && c.n_pax > 1 ? `${c.n_pax} pax` : null, c.tipo_servizio].filter(Boolean).join(" · ")}
+                      </p>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className={cn("text-xs px-1.5 py-0.5 rounded-lg font-medium", pagamentoBadgeStyle[c.tipo_pagamento])}>
-                        {pagamentoLabel[c.tipo_pagamento]}
-                      </span>
-                      <span className="font-mono text-xs">
-                        {new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(c.importo)}
-                      </span>
+                    <div className="col-start-2 flex flex-wrap items-center gap-2 sm:col-start-auto">
+                      <span className={cn("rounded-full px-2 py-0.5 text-xs", pagamentoBadgeStyle[c.tipo_pagamento])}>{pagamentoLabel[c.tipo_pagamento]}</span>
+                      <span className="text-sm font-medium tabular-nums">{euro(c.importo)}</span>
                     </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-            );
-          })}
-        </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       </div>
+    </div>
   );
 }

@@ -85,7 +85,7 @@ export default function DettaglioCorsa() {
 
   return (
     <ScrollView contentContainerStyle={{ padding: spazi.l, gap: spazi.l, paddingBottom: 48 }}>
-      <Card style={{ gap: spazi.m }}>
+      <Card style={{ gap: spazi.m, borderLeftColor: colori.primario, borderLeftWidth: 3 }}>
         <View style={stili.riga}>
           <Text style={stili.ora}>{hhmm(corsa.ora_partenza)}</Text>
           <Badge testo={LABEL_STATO[stato]} colore={COLORE_STATO[stato]} />

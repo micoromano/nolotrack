@@ -25,6 +25,7 @@ export default function Login() {
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={stili.contenitore}>
         <View style={{ gap: spazi.s, marginBottom: spazi.xl }}>
           <Text style={stili.brand}>NoloTrack</Text>
+          <Text style={stili.titolo}>Accedi a NoloTrack</Text>
           <Text style={stili.sottotitolo}>App autista NCC</Text>
         </View>
         <Card style={{ gap: spazi.l }}>
@@ -57,7 +58,8 @@ export default function Login() {
 
 const stili = StyleSheet.create({
   contenitore: { flex: 1, justifyContent: "center", padding: spazi.xl },
-  brand: { color: colori.testo, fontSize: 34, fontWeight: "700", fontFamily: Platform.select({ ios: "Georgia", default: "serif" }) },
+  brand: { color: colori.primario, fontSize: 20, fontWeight: "800" },
+  titolo: { color: colori.testo, fontSize: 29, fontWeight: "700" },
   sottotitolo: { color: colori.testoSecondario, fontSize: 15 },
   nota: { color: colori.testoSecondario, fontSize: 13, textAlign: "center", marginTop: spazi.l },
 });
