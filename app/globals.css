@@ -256,3 +256,21 @@
 ::-webkit-scrollbar-thumb:hover {
   background: var(--outline-variant);
 }
+
+.dark .servizi-workspace {
+  --background: #0e1524;
+  --card: #151f31;
+  --muted: #202c42;
+  --primary: #91b9ff;
+  --primary-foreground: #102143;
+  --border: #3a4b67;
+  --border-subtle: #2b3a54;
+  --on-surface-variant: #bdcbe1;
+
+  background: linear-gradient(160deg, #121d33, var(--background) 48%);
+}
+
+.dark .servizi-dettaglio {
+  background: #192641;
+  border-color: #3a5073;
+}
