@@ -1,6 +1,6 @@
 import * as Linking from "expo-linking";
 import { useEffect, useState } from "react";
-import { Alert, ScrollView, Text, View } from "react-native";
+import { Alert, ScrollView, Text } from "react-native";
 import { Bottone, Campo, Card, stili as ui } from "@/components/ui";
 import { chiamaApi, leggiApi } from "@/lib/api";
 import { deregistraPush } from "@/lib/push";
@@ -60,8 +60,9 @@ export default function EliminaAccount() {
   }
 
   return (
-    <ScrollView contentContainerStyle={{ padding: spazi.l, gap: spazi.l, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
-      <Card style={{ gap: spazi.m }}>
+    <ScrollView contentContainerStyle={ui.contenutoSchermata} keyboardShouldPersistTaps="handled">
+      <Card evidenza style={{ gap: spazi.m }}>
+        <Text style={ui.titoloSezione}>Dati e tempi di cancellazione</Text>
         <Text style={ui.testo}>
           La cancellazione viene eseguita entro 30 giorni. Vengono eliminati accesso, corse, turni, spese, rifornimenti,
           foto e documenti allegati e i collegamenti a WhatsApp e Telegram.
@@ -84,17 +85,17 @@ export default function EliminaAccount() {
       )}
 
       {stato?.disponibile && stato.richiesta && (
-        <View style={{ gap: spazi.m }}>
+        <Card style={{ gap: spazi.m }}>
           <Text style={ui.testo}>
             Hai chiesto la cancellazione il {giorno(stato.richiesta.richiesta_at)}. Verrà eseguita entro il{" "}
             {giorno(stato.richiesta.scadenza)}.
           </Text>
           <Bottone variante="secondario" titolo="Annulla la richiesta" onPress={annulla} caricamento={invio} />
-        </View>
+        </Card>
       )}
 
       {stato?.disponibile && !stato.richiesta && (
-        <View style={{ gap: spazi.m }}>
+        <Card style={{ gap: spazi.m }}>
           <Campo etichetta="Motivo (facoltativo)" value={motivo} onChangeText={setMotivo} maxLength={1000} />
           <Campo
             etichetta={`Per confermare scrivi ${TESTO_CONFERMA}`}
@@ -110,7 +111,7 @@ export default function EliminaAccount() {
             caricamento={invio}
             disabilitato={conferma.trim().toUpperCase() !== TESTO_CONFERMA}
           />
-        </View>
+        </Card>
       )}
     </ScrollView>
   );

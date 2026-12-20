@@ -112,8 +112,8 @@ export default function VerificaMfa({
     : null;
 
   return (
-    <main className="min-h-dvh bg-background flex items-center justify-center p-6">
-      <div className="w-full max-w-md glass-card rounded-xl p-6 sm:p-8 space-y-5">
+    <main className="public-shell flex min-h-dvh items-center justify-center bg-background p-4 sm:p-6">
+      <div className="glass-card w-full max-w-md space-y-5 rounded-2xl border-primary/22 p-5 sm:p-8">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-primary/15 text-primary">
             <ShieldCheck size={20} weight="fill" />

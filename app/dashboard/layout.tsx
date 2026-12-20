@@ -16,7 +16,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     <div className="min-h-screen bg-background">
       <NativeBridge />
       <NavBar userEmail={user.email ?? ""} permessi={permessi} />
-      <main className="dashboard-main sm:pl-44 md:pl-56 pt-12 sm:pt-0 pb-20 sm:pb-0 min-h-screen bg-background">
+      <main className="dashboard-main min-h-dvh bg-background md:pl-52 xl:pl-60">
         {children}
       </main>
     </div>

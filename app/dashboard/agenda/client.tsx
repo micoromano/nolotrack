@@ -3,15 +3,13 @@
 import { useRouter } from "next/navigation";
 import { CaretLeft, CaretRight, DownloadSimple, GoogleLogo } from "@phosphor-icons/react";
 
-export function AgendaNav({ anno, mese }: { anno: number; mese: number }) {
+export function AgendaNav({ anno, mese, label }: { anno: number; mese: number; label: string }) {
   const router = useRouter();
 
   function naviga(delta: number) {
     const d = new Date(anno, mese - 1 + delta, 1);
     router.push(`/dashboard/agenda?anno=${d.getFullYear()}&mese=${d.getMonth() + 1}`);
   }
-
-  const label = new Date(anno, mese - 1).toLocaleDateString(undefined, { month: "long", year: "numeric" });
 
   return (
     <div className="flex items-center gap-1 bg-surface-container-low border border-border-subtle rounded-lg p-1">

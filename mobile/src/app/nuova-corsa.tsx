@@ -54,7 +54,7 @@ export default function NuovaCorsa() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <ScrollView contentContainerStyle={{ padding: spazi.l, gap: spazi.l, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={ui.contenutoSchermata} keyboardShouldPersistTaps="handled">
         <Card style={stili.gruppo}>
           <Text style={ui.titoloSezione}>Data e orario</Text>
           <View style={stili.riga}>
@@ -66,7 +66,7 @@ export default function NuovaCorsa() {
             </View>
           </View>
         </Card>
-        <Card style={stili.gruppo}>
+        <Card evidenza style={stili.gruppo}>
           <Text style={ui.titoloSezione}>Tratta</Text>
           <Campo etichetta="Partenza" value={origine} onChangeText={setOrigine} placeholder="Indirizzo di partenza" />
           <Campo etichetta="Arrivo" value={destinazione} onChangeText={setDestinazione} placeholder="Indirizzo di arrivo" />

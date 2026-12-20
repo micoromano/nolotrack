@@ -1,12 +1,13 @@
 import { Link, router, Stack } from "expo-router";
 import { useState } from "react";
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
-import { Badge, Banner, Card, stili as ui } from "@/components/ui";
+import { Badge, Banner, Bottone, Card, stili as ui } from "@/components/ui";
 import { useCorse } from "@/hooks/use-corse";
 import { useRete } from "@/hooks/use-rete";
 import { etichettaGiorno, euro, hhmm, isoDataLocale, spostaGiorni } from "@/lib/date";
-import { LABEL_STATO, statoCorrente } from "@/lib/servizio";
-import { COLORE_STATO, colori, spazi } from "@/theme";
+import { LABEL_AZIONE, LABEL_STATO, prossimaAzione, statoCorrente } from "@/lib/servizio";
+import { apriNavigatore } from "@/lib/navigazione";
+import { COLORE_STATO, colori, raggio, spazi } from "@/theme";
 import type { Corsa } from "@/types";
 
 export default function Servizi() {
@@ -16,11 +17,19 @@ export default function Servizi() {
 
   const totale = corse.filter((c) => c.tipo_pagamento !== "noninc").reduce((s, c) => s + (c.importo ?? 0), 0);
   const fatti = corse.filter((c) => statoCorrente(c.stato_servizio) === "completato").length;
+  const oggi = data === isoDataLocale();
+  const prioritaria = oggi ? (
+    corse.find((c) => statoCorrente(c.stato_servizio) === "in_corso")
+    ?? corse.find((c) => statoCorrente(c.stato_servizio) === "attesa_pagamento" || statoCorrente(c.stato_servizio) === "pagato")
+    ?? corse.find((c) => statoCorrente(c.stato_servizio) === "da_iniziare")
+  ) : undefined;
+  const altreCorse = prioritaria ? corse.filter((c) => c.id !== prioritaria.id) : corse;
 
   return (
     <View style={{ flex: 1 }}>
       <Stack.Screen
         options={{
+          title: oggi ? "Oggi" : "Servizi",
           headerRight: () => (
             <Link href="/impostazioni" asChild>
               <Pressable hitSlop={12}>
@@ -55,12 +64,18 @@ export default function Servizi() {
       {errore && <Text style={[ui.secondario, { paddingHorizontal: spazi.l, color: colori.ambra }]}>{errore}</Text>}
 
       <FlatList
-        data={corse}
+        data={altreCorse}
+        ListHeaderComponent={prioritaria ? (
+          <View style={stili.sezione}>
+            <ServizioInEvidenza corsa={prioritaria} />
+            {altreCorse.length > 0 && <Text style={ui.titoloSezione}>Altri servizi</Text>}
+          </View>
+        ) : undefined}
         keyExtractor={(c) => c.id}
         contentContainerStyle={{ padding: spazi.l, gap: spazi.s, paddingBottom: 120 }}
         refreshControl={<RefreshControl refreshing={aggiornamento} onRefresh={ricarica} tintColor={colori.testo} />}
         ListEmptyComponent={
-          !aggiornamento ? <Text style={[ui.secondario, { textAlign: "center", marginTop: 40 }]}>Nessun servizio</Text> : undefined
+          !aggiornamento && !prioritaria ? <Text style={[ui.secondario, { textAlign: "center", marginTop: 40 }]}>Nessun servizio</Text> : undefined
         }
         renderItem={({ item }) => <RigaCorsa corsa={item} />}
       />
@@ -77,10 +92,49 @@ export default function Servizi() {
   );
 }
 
+function apriServizio(corsa: Corsa) {
+  router.push({ pathname: "/corsa/[id]", params: { id: corsa.id, data: corsa.data } });
+}
+
+function ServizioInEvidenza({ corsa }: { corsa: Corsa }) {
+  const stato = statoCorrente(corsa.stato_servizio);
+  const azione = prossimaAzione(stato);
+  const previsto = stato === "da_iniziare";
+  const inCorso = stato === "in_corso";
+  const naviga = previsto || inCorso;
+
+  return (
+    <Card evidenza style={stili.evidenza}>
+      <View style={stili.rigaTop}>
+        <Text style={stili.intestazioneEvidenza}>{previsto ? "Prossimo servizio" : inCorso ? "Servizio in corso" : "Servizio da chiudere"}</Text>
+        <Badge testo={LABEL_STATO[stato]} colore={COLORE_STATO[stato]} />
+      </View>
+      <Text style={stili.oraEvidenza}>{hhmm(corsa.ora_partenza)}</Text>
+      <View style={stili.tratta}>
+        <Text style={ui.secondario}>Ritiro</Text>
+        <Text style={stili.indirizzo}>{corsa.origine}</Text>
+        <Text style={ui.secondario}>Destinazione</Text>
+        <Text style={stili.indirizzo}>{corsa.destinazione}</Text>
+      </View>
+      {naviga ? (
+        <>
+          <Bottone
+            titolo={previsto ? "Naviga al ritiro" : "Naviga alla destinazione"}
+            onPress={() => void apriNavigatore(previsto ? corsa.origine : corsa.destinazione)}
+          />
+          <Bottone titolo="Apri servizio" variante="secondario" onPress={() => apriServizio(corsa)} />
+        </>
+      ) : (
+        <Bottone titolo={azione ? LABEL_AZIONE[azione] : "Apri servizio"} onPress={() => apriServizio(corsa)} />
+      )}
+    </Card>
+  );
+}
+
 function RigaCorsa({ corsa }: { corsa: Corsa }) {
   const stato = statoCorrente(corsa.stato_servizio);
   return (
-    <Pressable onPress={() => router.push({ pathname: "/corsa/[id]", params: { id: corsa.id, data: corsa.data } })}>
+    <Pressable accessibilityRole="button" onPress={() => apriServizio(corsa)}>
       {({ pressed }) => (
         <Card style={{ gap: spazi.s, opacity: pressed ? 0.85 : 1 }}>
           <View style={stili.rigaTop}>
@@ -108,6 +162,12 @@ const stili = StyleSheet.create({
   },
   freccia: { color: colori.primarioChiaro, fontSize: 34, paddingHorizontal: spazi.m },
   riepilogo: { flexDirection: "row", justifyContent: "space-between", paddingHorizontal: spazi.l, paddingTop: spazi.s },
+  sezione: { gap: spazi.l, marginBottom: spazi.s },
+  evidenza: { borderRadius: raggio.l, gap: spazi.m },
+  intestazioneEvidenza: { color: colori.testoSecondario, fontSize: 14, fontWeight: "700", flexShrink: 1 },
+  oraEvidenza: { color: colori.testo, fontSize: 48, fontWeight: "800", fontVariant: ["tabular-nums"] },
+  tratta: { borderLeftWidth: 2, borderLeftColor: colori.primario, paddingLeft: spazi.m, gap: spazi.xs },
+  indirizzo: { color: colori.testo, fontSize: 17, fontWeight: "600", marginBottom: spazi.xs },
   rigaTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spazi.s },
   importo: { color: colori.testo, fontSize: 15, fontWeight: "700", fontVariant: ["tabular-nums"] },
   ora: { color: colori.primario, fontSize: 17, fontWeight: "700", fontVariant: ["tabular-nums"] },

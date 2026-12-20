@@ -11,8 +11,8 @@ import {
 } from "react-native";
 import { colori, raggio, spazi } from "@/theme";
 
-export function Card({ children, style }: { children: ReactNode; style?: ViewStyle }) {
-  return <View style={[stili.card, style]}>{children}</View>;
+export function Card({ children, style, evidenza = false }: { children: ReactNode; style?: ViewStyle; evidenza?: boolean }) {
+  return <View style={[stili.card, evidenza && stili.cardEvidenza, style]}>{children}</View>;
 }
 
 type VarianteBottone = "primario" | "secondario" | "pericolo";
@@ -89,21 +89,23 @@ export const stili = StyleSheet.create({
     borderRadius: raggio.m,
     padding: spazi.l,
   },
+  cardEvidenza: { backgroundColor: colori.evidenza, borderColor: colori.bordoEvidenza },
+  contenutoSchermata: { padding: spazi.l, gap: spazi.l, paddingBottom: 48 },
   bottone: {
-    minHeight: 50,
+    minHeight: 52,
     borderWidth: 1,
     borderRadius: raggio.s,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: spazi.l,
   },
-  testoBottone: { fontSize: 16, fontWeight: "600" },
+  testoBottone: { fontSize: 16, fontWeight: "700" },
   badge: { paddingHorizontal: spazi.s, paddingVertical: 3, borderRadius: 999, alignSelf: "flex-start" },
   testoBadge: { fontSize: 12, fontWeight: "600" },
   etichetta: { color: colori.testoSecondario, fontSize: 13, fontWeight: "600" },
   input: {
     minHeight: 48,
-    backgroundColor: colori.sfondo,
+    backgroundColor: colori.campo,
     borderColor: colori.bordo,
     borderWidth: 1,
     borderRadius: raggio.s,

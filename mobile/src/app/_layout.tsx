@@ -71,7 +71,8 @@ function Navigazione() {
     <>
       <Stack
         screenOptions={{
-          headerStyle: { backgroundColor: colori.sfondo },
+          headerStyle: { backgroundColor: colori.barra },
+          headerTitleStyle: { fontWeight: "700" },
           headerTintColor: colori.testo,
           headerShadowVisible: false,
           contentStyle: { backgroundColor: colori.sfondo },

@@ -1,7 +1,7 @@
 import * as Linking from "expo-linking";
 import { useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { Alert, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Badge, Bottone, Card, stili as ui } from "@/components/ui";
 import { FotoCorsa } from "@/components/foto-corsa";
 import { FoglioServizio } from "@/components/foglio-servizio";
@@ -9,6 +9,7 @@ import { scaricaCorsa, trovaCorsa } from "@/hooks/use-corse";
 import { accodaAzioneServizio, ascoltaCoda, sincronizza } from "@/lib/coda";
 import { fdseInCache, leggiKm } from "@/lib/fdse";
 import { posizioneAttuale } from "@/lib/posizione";
+import { apriNavigatore } from "@/lib/navigazione";
 import { euro, hhmm } from "@/lib/date";
 import { LABEL_AZIONE, LABEL_PAGAMENTO, LABEL_STATO, prossimaAzione, statoCorrente } from "@/lib/servizio";
 import { COLORE_STATO, colori, spazi } from "@/theme";
@@ -84,8 +85,8 @@ export default function DettaglioCorsa() {
   const destinazioneNavigatore = stato === "da_iniziare" ? corsa.origine : corsa.destinazione;
 
   return (
-    <ScrollView contentContainerStyle={{ padding: spazi.l, gap: spazi.l, paddingBottom: 48 }}>
-      <Card style={{ gap: spazi.m, borderLeftColor: colori.primario, borderLeftWidth: 3 }}>
+    <ScrollView contentContainerStyle={ui.contenutoSchermata}>
+      <Card evidenza style={{ gap: spazi.m, borderLeftColor: colori.primario, borderLeftWidth: 3 }}>
         <View style={stili.riga}>
           <Text style={stili.ora}>{hhmm(corsa.ora_partenza)}</Text>
           <Badge testo={LABEL_STATO[stato]} colore={COLORE_STATO[stato]} />
@@ -171,15 +172,6 @@ export default function DettaglioCorsa() {
   );
 }
 
-function apriNavigatore(indirizzo: string) {
-  const q = encodeURIComponent(indirizzo);
-  const url =
-    Platform.OS === "ios"
-      ? `https://maps.apple.com/?daddr=${q}`
-      : `https://www.google.com/maps/dir/?api=1&destination=${q}&travelmode=driving`;
-  Linking.openURL(url);
-}
-
 function Tappa({ etichetta, valore }: { etichetta: string; valore: string }) {
   return (
     <View style={{ gap: 2 }}>
@@ -202,7 +194,7 @@ function Dato({ etichetta, valore }: { etichetta: string; valore: string | null 
 const stili = StyleSheet.create({
   vuoto: { flex: 1, alignItems: "center", justifyContent: "center" },
   riga: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spazi.m },
-  ora: { color: colori.testo, fontSize: 28, fontWeight: "700", fontVariant: ["tabular-nums"] },
+  ora: { color: colori.testo, fontSize: 36, fontWeight: "800", fontVariant: ["tabular-nums"] },
   griglia: { flexDirection: "row", flexWrap: "wrap", gap: spazi.s },
   cella: { flexGrow: 1, flexBasis: "45%" },
 });

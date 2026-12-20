@@ -81,6 +81,7 @@ export default async function AgendaPage({
   const offset = (giorni[0].getDay() + 6) % 7;
   const etichettaData = new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long" });
   const etichettaSettimana = new Intl.DateTimeFormat(locale, { weekday: "short" });
+  const etichettaMese = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }).format(giorni[0]);
 
   return (
     <div className="mx-auto max-w-[1440px] space-y-6 px-4 py-7 md:px-8 md:py-10">
@@ -101,7 +102,7 @@ export default async function AgendaPage({
 
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(18rem,2fr)_minmax(0,3fr)]">
         <section aria-label="Calendario mensile" className="glass-card rounded-xl p-3 sm:p-5">
-          <AgendaNav anno={anno} mese={mese} />
+          <AgendaNav anno={anno} mese={mese} label={etichettaMese} />
           <div className="mt-4 grid grid-cols-7 gap-1 text-center">
             {Array.from({ length: 7 }, (_, n) => (
               <span key={n} className="pb-2 text-xs font-medium capitalize text-on-surface-variant">
