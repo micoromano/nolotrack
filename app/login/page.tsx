@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import romaSera from "../images/roma-sera.webp";
 import Link from "next/link";
-import { Eye, EyeSlash, Warning } from "@phosphor-icons/react";
+import { Car, Eye, EyeSlash, Warning } from "@phosphor-icons/react";
 import { isNativo } from "@/lib/native/platform";
 import { accediConGoogleNativo } from "@/lib/native/oauth";
 
@@ -57,24 +57,25 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="grid min-h-dvh bg-background lg:grid-cols-[47fr_53fr]">
-      <div className="relative hidden min-h-dvh flex-col justify-between overflow-hidden bg-sidebar p-10 lg:flex">
+    <main className="public-shell grid min-h-dvh content-start bg-background lg:grid-cols-[43fr_57fr] lg:content-stretch">
+      <div className="relative flex h-36 flex-col justify-between overflow-hidden border-b border-border-subtle bg-sidebar p-5 sm:h-48 lg:h-auto lg:min-h-dvh lg:border-r lg:border-b-0 lg:p-10">
         <Image
           src={romaSera}
           alt=""
           fill
-          sizes="(min-width: 1024px) 47vw, 0px"
-          className="object-cover"
+          sizes="(min-width: 1024px) 43vw, 100vw"
+          className="object-cover object-[50%_64%] lg:object-center"
         />
         <div className="absolute inset-0 bg-linear-to-b from-black/50 via-transparent to-black/65" />
-        <Link href="/" className="relative self-start rounded-sm text-3xl font-extrabold tracking-tight text-[#a9baff]">
+        <Link href="/" className="relative flex w-fit items-center gap-2.5 rounded-lg text-xl font-extrabold tracking-tight text-white lg:text-3xl">
+          <span className="brand-mark"><Car size={18} weight="fill" aria-hidden /></span>
           NoloTrack
         </Link>
-        <p className="relative text-lg font-medium text-white">Gestione flotta e servizio NCC</p>
+        <p className="relative hidden text-lg font-medium text-white lg:block">Gestione flotta e servizio NCC</p>
       </div>
 
-      <div className="flex items-center justify-center px-6 py-12 sm:px-10">
-        <div className="w-full max-w-md">
+      <div className="flex items-center justify-center px-4 py-6 sm:px-10 sm:py-10">
+        <div className="glass-card w-full max-w-md rounded-2xl p-5 sm:p-8 lg:max-w-lg">
           <h1 className="mb-8 text-3xl font-bold tracking-tight sm:text-4xl">Accedi a NoloTrack</h1>
           <form onSubmit={accedi} className="space-y-5">
             <div className="space-y-2">

@@ -28,7 +28,7 @@ export default function Login() {
           <Text style={stili.titolo}>Accedi a NoloTrack</Text>
           <Text style={stili.sottotitolo}>App autista NCC</Text>
         </View>
-        <Card style={{ gap: spazi.l }}>
+        <Card evidenza style={{ gap: spazi.l }}>
           <Campo
             etichetta="Email"
             value={email}
@@ -58,7 +58,7 @@ export default function Login() {
 
 const stili = StyleSheet.create({
   contenitore: { flex: 1, justifyContent: "center", padding: spazi.xl },
-  brand: { color: colori.primario, fontSize: 20, fontWeight: "800" },
+  brand: { alignSelf: "flex-start", color: colori.testoSuPrimario, backgroundColor: colori.primario, borderRadius: 10, paddingHorizontal: spazi.s, paddingVertical: spazi.xs, fontSize: 16, fontWeight: "800" },
   titolo: { color: colori.testo, fontSize: 29, fontWeight: "700" },
   sottotitolo: { color: colori.testoSecondario, fontSize: 15 },
   nota: { color: colori.testoSecondario, fontSize: 13, textAlign: "center", marginTop: spazi.l },

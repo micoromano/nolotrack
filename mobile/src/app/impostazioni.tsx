@@ -53,16 +53,16 @@ export default function Impostazioni() {
   }
 
   return (
-    <ScrollView contentContainerStyle={{ padding: spazi.l, gap: spazi.l }}>
-      <Card style={{ gap: spazi.xs }}>
-        <Text style={ui.secondario}>Account</Text>
+    <ScrollView contentContainerStyle={ui.contenutoSchermata}>
+      <Card evidenza style={{ gap: spazi.xs }}>
+        <Text style={ui.titoloSezione}>Account</Text>
         <Text style={ui.testo}>{sessione?.user.email}</Text>
       </Card>
 
       <Card style={{ gap: spazi.m }}>
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={ui.testo}>Sblocco con Face ID / impronta</Text>
+            <Text style={ui.titoloSezione}>Sblocco con Face ID / impronta</Text>
             <Text style={ui.secondario}>
               {bioDisponibile ? "Richiesto all'apertura e dopo 2 minuti in background" : "Non configurato sul dispositivo"}
             </Text>
@@ -77,7 +77,7 @@ export default function Impostazioni() {
       </Card>
 
       <Card style={{ gap: spazi.m }}>
-        <Text style={ui.testo}>Sincronizzazione</Text>
+        <Text style={ui.titoloSezione}>Sincronizzazione</Text>
         <Text style={ui.secondario}>
           {online ? "Online" : "Offline"} · {pendenti} modifiche in attesa
         </Text>
@@ -95,8 +95,11 @@ export default function Impostazioni() {
         )}
       </Card>
 
-      <Bottone variante="pericolo" titolo="Esci" onPress={esci} />
-      <Bottone variante="secondario" titolo="Elimina account" onPress={() => router.push("/elimina-account")} />
+      <Card style={{ gap: spazi.m }}>
+        <Text style={ui.titoloSezione}>Gestione account</Text>
+        <Bottone variante="secondario" titolo="Esci" onPress={esci} />
+        <Bottone variante="pericolo" titolo="Elimina account" onPress={() => router.push("/elimina-account")} />
+      </Card>
       <Text style={[ui.secondario, { textAlign: "center" }]}>
         NoloTrack Autista v{Constants.expoConfig?.version ?? "?"}
       </Text>

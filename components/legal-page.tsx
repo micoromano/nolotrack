@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { Car } from "@phosphor-icons/react/dist/ssr";
 
 type VoceIndice = { id: string; titolo: string };
 
@@ -17,8 +18,11 @@ export function LegalPage({
   children: ReactNode;
 }) {
   return (
-    <main className="mx-auto w-full max-w-6xl px-6 py-10 sm:py-16">
-      <Link href="/" className="rounded-sm text-sm font-medium text-primary hover:underline">← Torna al sito</Link>
+    <main className="public-shell mx-auto w-full max-w-6xl px-5 py-8 sm:px-6 sm:py-12">
+      <Link href="/" className="inline-flex items-center gap-2.5 rounded-lg text-sm font-semibold text-primary hover:underline">
+        <span className="brand-mark"><Car size={17} weight="fill" aria-hidden /></span>
+        Torna al sito
+      </Link>
       <h1 className="mt-5 text-3xl font-bold tracking-tight sm:text-5xl">{titolo}</h1>
       {aggiornato && <p className="mt-2 text-sm text-on-surface-variant">Ultimo aggiornamento: {aggiornato}</p>}
       {avviso}

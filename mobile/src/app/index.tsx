@@ -104,7 +104,7 @@ function ServizioInEvidenza({ corsa }: { corsa: Corsa }) {
   const naviga = previsto || inCorso;
 
   return (
-    <Card style={stili.evidenza}>
+    <Card evidenza style={stili.evidenza}>
       <View style={stili.rigaTop}>
         <Text style={stili.intestazioneEvidenza}>{previsto ? "Prossimo servizio" : inCorso ? "Servizio in corso" : "Servizio da chiudere"}</Text>
         <Badge testo={LABEL_STATO[stato]} colore={COLORE_STATO[stato]} />
@@ -163,7 +163,7 @@ const stili = StyleSheet.create({
   freccia: { color: colori.primarioChiaro, fontSize: 34, paddingHorizontal: spazi.m },
   riepilogo: { flexDirection: "row", justifyContent: "space-between", paddingHorizontal: spazi.l, paddingTop: spazi.s },
   sezione: { gap: spazi.l, marginBottom: spazi.s },
-  evidenza: { backgroundColor: "#192641", borderColor: "#3a5073", borderRadius: raggio.l, gap: spazi.m },
+  evidenza: { borderRadius: raggio.l, gap: spazi.m },
   intestazioneEvidenza: { color: colori.testoSecondario, fontSize: 14, fontWeight: "700", flexShrink: 1 },
   oraEvidenza: { color: colori.testo, fontSize: 48, fontWeight: "800", fontVariant: ["tabular-nums"] },
   tratta: { borderLeftWidth: 2, borderLeftColor: colori.primario, paddingLeft: spazi.m, gap: spazi.xs },

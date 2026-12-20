@@ -6,7 +6,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { siteConfig, telHref, waHref } from "@/lib/site-config";
 import {
-  MapPin, Phone, EnvelopeSimple, WhatsappLogo, Airplane, Briefcase, Clock,
+  Car, MapPin, Phone, EnvelopeSimple, WhatsappLogo, Airplane, Briefcase, Clock,
 } from "@phosphor-icons/react/dist/ssr";
 
 export const metadata: Metadata = {
@@ -44,15 +44,18 @@ export default function HomePage() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col">
+    <div className="public-shell flex min-h-dvh flex-col bg-background text-foreground">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
 
-      <header className="border-b border-border-subtle">
+      <header className="border-b border-border-subtle bg-sidebar/80">
         <div className="max-w-7xl mx-auto px-6 py-5 flex items-center justify-between">
-          <span className="text-2xl font-extrabold tracking-tight text-primary">{siteConfig.nome}</span>
+          <span className="flex items-center gap-2.5 text-xl font-extrabold tracking-tight">
+            <span className="brand-mark"><Car size={18} weight="fill" aria-hidden /></span>
+            {siteConfig.nome}
+          </span>
           <Link href="/login" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "h-10 px-4")}>
             Area riservata
           </Link>
@@ -79,7 +82,7 @@ export default function HomePage() {
               </a>
             </div>
           </div>
-          <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-surface-container">
+          <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-border-subtle bg-surface-container ring-4 ring-primary/8">
             <Image
               src={transferRoma}
               alt="Berlina scura in una strada dell’EUR, a Roma"
@@ -151,7 +154,7 @@ export default function HomePage() {
         </section>
       </main>
 
-      <footer className="border-t border-border-subtle">
+      <footer className="border-t border-border-subtle bg-sidebar/70">
         <div className="max-w-7xl mx-auto px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-on-surface-variant">
           <span>© {new Date().getFullYear()} {siteConfig.nome} — {siteConfig.titolare}</span>
           <div className="flex gap-4">

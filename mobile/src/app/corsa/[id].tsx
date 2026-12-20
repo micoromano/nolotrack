@@ -85,8 +85,8 @@ export default function DettaglioCorsa() {
   const destinazioneNavigatore = stato === "da_iniziare" ? corsa.origine : corsa.destinazione;
 
   return (
-    <ScrollView contentContainerStyle={{ padding: spazi.l, gap: spazi.l, paddingBottom: 48 }}>
-      <Card style={{ gap: spazi.m, borderLeftColor: colori.primario, borderLeftWidth: 3 }}>
+    <ScrollView contentContainerStyle={ui.contenutoSchermata}>
+      <Card evidenza style={{ gap: spazi.m, borderLeftColor: colori.primario, borderLeftWidth: 3 }}>
         <View style={stili.riga}>
           <Text style={stili.ora}>{hhmm(corsa.ora_partenza)}</Text>
           <Badge testo={LABEL_STATO[stato]} colore={COLORE_STATO[stato]} />
@@ -194,7 +194,7 @@ function Dato({ etichetta, valore }: { etichetta: string; valore: string | null 
 const stili = StyleSheet.create({
   vuoto: { flex: 1, alignItems: "center", justifyContent: "center" },
   riga: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spazi.m },
-  ora: { color: colori.testo, fontSize: 28, fontWeight: "700", fontVariant: ["tabular-nums"] },
+  ora: { color: colori.testo, fontSize: 36, fontWeight: "800", fontVariant: ["tabular-nums"] },
   griglia: { flexDirection: "row", flexWrap: "wrap", gap: spazi.s },
   cella: { flexGrow: 1, flexBasis: "45%" },
 });

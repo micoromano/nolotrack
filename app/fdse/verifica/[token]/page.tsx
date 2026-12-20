@@ -20,7 +20,7 @@ export const metadata: Metadata = {
 
 function Messaggio({ titolo, testo }: { titolo: string; testo: string }) {
   return (
-    <main className="min-h-screen flex items-center justify-center p-6 bg-background">
+    <main className="public-shell flex min-h-dvh items-center justify-center bg-background p-6">
       <div className="glass-card rounded-2xl p-8 max-w-md text-center space-y-2">
         <h1 className="text-xl font-bold tracking-tight">{titolo}</h1>
         <p className="text-sm text-on-surface-variant">{testo}</p>
@@ -70,7 +70,7 @@ export default async function VerificaPage({ params }: { params: Promise<{ token
   }
 
   return (
-    <main className="min-h-screen bg-background px-4 py-8">
+    <main className="public-shell min-h-dvh bg-background px-4 py-8">
       <div className="max-w-2xl mx-auto space-y-6">
         <header className="glass-card space-y-3 rounded-xl p-5 sm:p-7">
           <p className="inline-flex items-center gap-2 rounded-full bg-success-emerald/15 px-3 py-1 text-xs font-semibold text-success-emerald">

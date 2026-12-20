@@ -87,7 +87,7 @@ export default async function CorsePage({ searchParams }: { searchParams: Promis
   const selezionata = visibili.find((corsa) => corsa.id === filtri.servizio) ?? prioritaria ?? visibili[0];
 
   return (
-    <div className="servizi-workspace mx-auto min-h-screen max-w-[1480px] px-4 py-6 md:px-8 md:py-9">
+    <div className="mx-auto max-w-[1480px] px-4 py-6 md:px-8 md:py-9">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Gestione servizi</h1>
