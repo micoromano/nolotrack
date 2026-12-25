@@ -21,7 +21,7 @@ jobs:
 
     steps:
       - name: Checkout del codice
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Installa Node.js
         uses: actions/setup-node@v4
