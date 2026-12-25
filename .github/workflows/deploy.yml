@@ -36,7 +36,7 @@ jobs:
         run: npm run build
 
       - name: Carica gli artefatti per Pages
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: ./out  # cartella generata da Next.js con output: 'export'
 
